@@ -1332,7 +1332,7 @@ const SYSTEMS = {
   4:['Game Boy','gambatte_libretro'], 5:['Game Boy Advance','mgba_libretro'], 6:['Game Boy Color','gambatte_libretro'], 7:['NES','fceumm_libretro'],
   8:['PC Engine','mednafen_pce_fast_libretro'], 11:['Master System','genesis_plus_gx_libretro'], 12:['PlayStation','mednafen_psx_libretro'],
   13:['Atari Lynx','handy_libretro'], 14:['Neo Geo Pocket','mednafen_ngp_libretro'], 15:['Game Gear','genesis_plus_gx_libretro'],
-  18:['Nintendo DS','melondsds_libretro'], 25:['Atari 2600','stella_libretro'], 27:['Arcade','fbneo_libretro'],
+  18:['Nintendo DS','melondsds_libretro'], 24:['Pokémon Mini','pokemini_libretro'], 25:['Atari 2600','stella_libretro'], 27:['Arcade','fbneo_libretro'],
 };
 // cores acceptés par RALibretro par console (d'après son cores.json, plateforme Windows 64 bits), du préféré au dernier recours
 const CORE_CANDS = {
@@ -1343,7 +1343,7 @@ const CORE_CANDS = {
   8:['mednafen_pce_fast_libretro','mednafen_supergrafx_libretro'], 11:['genesis_plus_gx_libretro','picodrive_libretro','gearsystem_libretro'],
   12:['mednafen_psx_libretro','duckstation_libretro','swanstation_libretro','mednafen_psx_hw_libretro'], 13:['handy_libretro','mednafen_lynx_libretro'],
   14:['mednafen_ngp_libretro'], 15:['genesis_plus_gx_libretro','picodrive_libretro','gearsystem_libretro'],
-  18:['melondsds_libretro','desmume_libretro'], 25:['stella_libretro'], 27:['fbneo_libretro','fbalpha_libretro'],
+  18:['melondsds_libretro','desmume_libretro'], 24:['pokemini_libretro'], 25:['stella_libretro'], 27:['fbneo_libretro','fbalpha_libretro'],
 };
 const BAD_CORES = new Set(['mednafen_pce_libretro', 'pcsx_rearmed_libretro', 'stella2014_libretro']);   // anciens réglages par défaut non supportés
 // choisit le core à lancer parmi ceux réellement installés
@@ -1353,7 +1353,7 @@ function pickCore(g, inst) {
   return cands.find((c) => inst.includes(c)) || (inst.includes(g.core) ? g.core : '');
 }
 const EXT = {'.md':1,'.gen':1,'.smd':1,'.z64':2,'.n64':2,'.v64':2,'.sfc':3,'.smc':3,'.gb':4,'.gba':5,'.gbc':6,'.nes':7,'.pce':8,'.sms':11,
-  '.cue':12,'.chd':12,'.pbp':12,'.gg':15,'.lnx':13,'.ngp':14,'.ngc':14,'.nds':18,'.a26':25};
+  '.cue':12,'.chd':12,'.pbp':12,'.gg':15,'.lnx':13,'.ngp':14,'.ngc':14,'.nds':18,'.min':24,'.a26':25};
 const EXT_EMU = { '.nsp':'switch', '.xci':'switch', '.nsz':'switch', '.xcz':'switch', '.wbfs':'dolphin', '.rvz':'dolphin', '.wia':'dolphin', '.gcz':'dolphin', '.gcm':'dolphin', '.iso':'dolphin', '.cso':'ppsspp', '.3ds':'azahar', '.cci':'azahar', '.cxi':'azahar', '.3dsx':'azahar', '.cia':'azahar', '.wux':'cemu', '.wud':'cemu', '.wua':'cemu', '.wuhb':'cemu', '.rpx':'cemu' };
 const DEFAULT_EMUS = [
   { id:'ralibretro', name:'RALibretro', kind:'libretro', exe:'', args:'', builtin:true },
@@ -1379,7 +1379,7 @@ const LRT = {
   1:'Sega - Mega Drive - Genesis', 2:'Nintendo - Nintendo 64', 3:'Nintendo - Super Nintendo Entertainment System',
   4:'Nintendo - Game Boy', 5:'Nintendo - Game Boy Advance', 6:'Nintendo - Game Boy Color', 7:'Nintendo - Nintendo Entertainment System',
   8:'NEC - PC Engine - TurboGrafx 16', 11:'Sega - Master System - Mark III', 12:'Sony - PlayStation', 13:'Atari - Lynx',
-  14:'SNK - Neo Geo Pocket', 15:'Sega - Game Gear', 18:'Nintendo - Nintendo DS', 25:'Atari - 2600', 27:'FBNeo - Arcade Games',
+  14:'SNK - Neo Geo Pocket', 15:'Sega - Game Gear', 18:'Nintendo - Nintendo DS', 24:'Nintendo - Pokemon Mini', 25:'Atari - 2600', 27:'FBNeo - Arcade Games',
 };
 
 // aspect de boîtier (largeur / hauteur de la face avant), couleur de tranche et type de boîtier par console
@@ -1388,7 +1388,7 @@ const CONS = {
   4:{n:'GAME BOY',c:'#6f8f3a',ar:.78}, 5:{n:'GAME BOY ADVANCE',c:'#4b3a9a',ar:.72}, 6:{n:'GAME BOY COLOR',c:'#8a3fb4',ar:.78},
   7:{n:'NES',c:'#b01e1e',ar:.72}, 8:{n:'PC ENGINE',c:'#d9d9d9',t:'#222',ar:.72}, 11:{n:'MASTER SYSTEM',c:'#1b4f9c',ar:.72},
   12:{n:'PLAYSTATION',c:'#1c2b73',ar:1,k:'disc'}, 13:{n:'LYNX',c:'#d86f00',ar:.72}, 14:{n:'NEO GEO POCKET',c:'#2a7fb0',ar:.75},
-  15:{n:'GAME GEAR',c:'#1b4f9c',ar:.75}, 18:{n:'NINTENDO DS',c:'#b8b8bf',t:'#222',ar:.8,k:'ds'}, 25:{n:'ATARI 2600',c:'#7a4a22',ar:.75},
+  15:{n:'GAME GEAR',c:'#1b4f9c',ar:.75}, 18:{n:'NINTENDO DS',c:'#b8b8bf',t:'#222',ar:.8,k:'ds'}, 24:{n:'POKÉMON MINI',c:'#2f5fb3',ar:.8}, 25:{n:'ATARI 2600',c:'#7a4a22',ar:.75},
   27:{n:'ARCADE',c:'#8f1d1d',ar:.8},
 };
 function styleOf(g) {
@@ -1522,7 +1522,7 @@ function dice(a, b) {
   for (const t of a.set) if (b.set.has(t)) n++;
   return (2 * n) / (a.set.size + b.set.size);
 }
-const HASHABLE = new Set([1, 2, 3, 4, 5, 6, 7, 8, 11, 13, 14, 15, 18, 25, 27]);
+const HASHABLE = new Set([1, 2, 3, 4, 5, 6, 7, 8, 11, 13, 14, 15, 18, 24, 25, 27]);
 const tIdx = {};
 let thumbBusy = false;
 
@@ -1770,7 +1770,7 @@ const scheduleRA = () => { clearTimeout(raT); raT = setTimeout(() => ensureRA(cu
 
 /* ---------- accueil : cover flow par console ---------- */
 const FLOWC = { 1:'#2563eb', 2:'#16a34a', 3:'#7c3aed', 4:'#84a526', 5:'#4f46e5', 6:'#c026d3', 7:'#dc2626', 8:'#f59e0b', 11:'#2563eb',
-  12:'#3b82f6', 13:'#ea580c', 14:'#0891b2', 15:'#0ea5e9', 18:'#64748b', 25:'#a16207', 27:'#be123c' };
+  12:'#3b82f6', 13:'#ea580c', 14:'#0891b2', 15:'#0ea5e9', 18:'#64748b', 24:'#2f5fb3', 25:'#a16207', 27:'#be123c' };
 const FLOW_HINTS = [['A','Jouer'], ['X','Options'], ['Y','Favori'], ['LB / RB','Console'], ['Gauche / Droite','Jeux'], ['Haut / Bas','Console']];
 let fcons = [], fci = 0, fgames = [], fi = 0;
 const fpos = {};
@@ -1813,7 +1813,7 @@ async function loadConsoleIcons() {
 // icône d'onglet : pastille colorée (couleur de la console) avec son abréviation
 const TAB_ABBR = { 'Game Boy':'GB', 'Game Boy Color':'GBC', 'Game Boy Advance':'GBA', 'Nintendo 64':'N64', 'Nintendo DS':'DS', 'Nintendo 3DS':'3DS',
   'Super Nintendo':'SNES', 'NES':'NES', 'Mega Drive / Genesis':'MD', 'Master System':'SMS', 'Game Gear':'GG', 'PlayStation':'PS1', 'PlayStation 2':'PS2',
-  'PSP':'PSP', 'PC Engine':'PCE', 'Atari 2600':'A26', 'Atari Lynx':'LNX', 'Neo Geo Pocket':'NGP', 'Arcade':'ARC', 'Wii':'Wii', 'GameCube':'GC',
+  'PSP':'PSP', 'PC Engine':'PCE', 'Atari 2600':'A26', 'Pokémon Mini':'PM', 'Atari Lynx':'LNX', 'Neo Geo Pocket':'NGP', 'Arcade':'ARC', 'Wii':'Wii', 'GameCube':'GC',
   'Nintendo Switch':'NSW', 'Saturn':'SAT', 'Dreamcast':'DC', 'Virtual Boy':'VB', 'WonderSwan':'WS' };
 // couleur d'une console : choisie par l'utilisateur, sinon celle de son système
 function consColor(t) {
@@ -3915,7 +3915,7 @@ function openMenu(g = cur()) {
 
 /* ---------- écran de jeu : l'émulateur est intégré dans la zone #gview ---------- */
 // forme de la cartouche sur l'écran de chargement, selon la console (id de système RetroAchievements ou émulateur)
-const CART_FORM = { 4:'gb', 6:'gb', 5:'gba', 7:'nes', 3:'snes', 2:'n64', 1:'md', 18:'card', 11:'tile', 15:'tile', 8:'tile', 14:'tile', 13:'tile', 25:'atari', 28:'gba', 53:'tile' };
+const CART_FORM = { 4:'gb', 6:'gb', 5:'gba', 7:'nes', 3:'snes', 2:'n64', 1:'md', 18:'card', 11:'tile', 15:'tile', 8:'tile', 14:'tile', 13:'tile', 24:'tile', 25:'atari', 28:'gba', 53:'tile' };
 function cartForm(g, emu) {
   if (emu.id === 'azahar') return 'card';
   if (emu.id === 'switch' || emu.id === 'eden') return 'mini';
@@ -4174,7 +4174,7 @@ function raMatches(q) {
 // consoles : nom RA ou abréviation courante
 const CONS_ALIAS = { nes: 'NES/Famicom', famicom: 'NES/Famicom', snes: 'SNES/Super Famicom', sfc: 'SNES/Super Famicom', n64: 'Nintendo 64', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance',
   ds: 'Nintendo DS', nds: 'Nintendo DS', dsi: 'Nintendo DSi', gc: 'GameCube', ngc: 'GameCube', ps1: 'PlayStation', psx: 'PlayStation', ps2: 'PlayStation 2', psp: 'PlayStation Portable', md: 'Genesis/Mega Drive',
-  megadrive: 'Genesis/Mega Drive', sms: 'Master System', gg: 'Game Gear', pce: 'PC Engine/TurboGrafx-16', dc: 'Dreamcast', sat: 'Saturn', vb: 'Virtual Boy', ngp: 'Neo Geo Pocket', ws: 'WonderSwan', a2600: 'Atari 2600', lynx: 'Atari Lynx' };
+  megadrive: 'Genesis/Mega Drive', sms: 'Master System', gg: 'Game Gear', pce: 'PC Engine/TurboGrafx-16', dc: 'Dreamcast', sat: 'Saturn', vb: 'Virtual Boy', ngp: 'Neo Geo Pocket', ws: 'WonderSwan', pm: 'Pokemon Mini', pokemini: 'Pokemon Mini', pokemonmini: 'Pokemon Mini', a2600: 'Atari 2600', lynx: 'Atari Lynx' };
 let raConsList = null;
 function consMatches(q) {
   if (!raCat) return [];

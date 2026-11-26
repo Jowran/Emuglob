@@ -76,7 +76,7 @@ function romHash(file, system) {
   else if (fs.statSync(file).size <= MAX) buf = fs.readFileSync(file);
   if (!buf) return '';
   switch (system) {
-    case 1: case 4: case 6: case 11: case 14: case 15: case 25: break;
+    case 1: case 4: case 6: case 11: case 14: case 15: case 24: case 25: break;
     case 5: buf = buf.subarray(0, 16 * 1024 * 1024); break;
     case 7: if (buf.length > 16 && buf.toString('latin1', 0, 4) === 'NES\x1a') buf = buf.subarray(16); break;
     case 3: if (buf.length % 1024 === 512) buf = buf.subarray(512); break;
