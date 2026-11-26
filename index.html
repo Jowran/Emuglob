@@ -1391,6 +1391,83 @@ const CONS = {
   15:{n:'GAME GEAR',c:'#1b4f9c',ar:.75}, 18:{n:'NINTENDO DS',c:'#b8b8bf',t:'#222',ar:.8,k:'ds'}, 24:{n:'POKÉMON MINI',c:'#2f5fb3',ar:.8}, 25:{n:'ATARI 2600',c:'#7a4a22',ar:.75},
   27:{n:'ARCADE',c:'#8f1d1d',ar:.8},
 };
+// toutes les autres consoles que RALibretro sait lancer (cores marqués Windows dans son cores.json)
+// [id RA, nom, cores du préféré au dernier recours, extensions propres, dossier libretro-thumbnails, libellé boîtier, couleur, abréviation, forme (disque / cartouche)]
+const MORE_SYS = [
+  [9, 'Sega CD', ['genesis_plus_gx_libretro','picodrive_libretro'], [], 'Sega - Mega-CD - Sega CD', 'SEGA CD', '#1f2937', 'SCD', 'disc'],
+  [10, 'Sega 32X', ['picodrive_libretro'], ['.32x'], 'Sega - 32X', 'SEGA 32X', '#b91c1c', '32X', 'md'],
+  [17, 'Atari Jaguar', ['virtualjaguar_libretro'], ['.j64','.jag'], 'Atari - Jaguar', 'JAGUAR', '#7f1d1d', 'JAG', 'tile'],
+  [23, 'Magnavox Odyssey 2', ['o2em_libretro'], ['.o2'], 'Magnavox - Odyssey2', 'ODYSSEY²', '#57534e', 'O2', 'atari'],
+  [28, 'Virtual Boy', ['mednafen_vb_libretro'], ['.vb','.vboy'], 'Nintendo - Virtual Boy', 'VIRTUAL BOY', '#b91c1c', 'VB', 'gba'],
+  [29, 'MSX', ['bluemsx_libretro'], ['.mx1','.mx2','.cas'], ['Microsoft - MSX','Microsoft - MSX2'], 'MSX', '#334155', 'MSX', 'tile'],
+  [33, 'SG-1000', ['genesis_plus_gx_libretro','gearsystem_libretro','bluemsx_libretro'], ['.sg'], 'Sega - SG-1000', 'SG-1000', '#1e3a8a', 'SG', 'tile'],
+  [37, 'Amstrad CPC', ['cap32_libretro'], ['.cdt','.sna','.cpr'], 'Amstrad - CPC', 'AMSTRAD CPC', '#0f766e', 'CPC', 'tile'],
+  [39, 'Saturn', ['mednafen_saturn_libretro','yabause_libretro'], [], 'Sega - Saturn', 'SATURN', '#27272a', 'SAT', 'disc'],
+  [40, 'Dreamcast', ['flycast_libretro'], ['.gdi','.cdi'], 'Sega - Dreamcast', 'DREAMCAST', '#e2e8f0', 'DC', 'disc', '#222'],
+  [43, '3DO', ['opera_libretro'], [], 'The 3DO Company - 3DO', '3DO', '#a16207', '3DO', 'disc'],
+  [44, 'ColecoVision', ['bluemsx_libretro'], ['.col'], 'Coleco - ColecoVision', 'COLECOVISION', '#1c1917', 'CV', 'atari'],
+  [45, 'Intellivision', ['freeintv_libretro'], ['.int'], 'Mattel - Intellivision', 'INTELLIVISION', '#78350f', 'INTV', 'atari'],
+  [46, 'Vectrex', ['vecx_libretro'], ['.vec'], 'GCE - Vectrex', 'VECTREX', '#111827', 'VEC', 'atari'],
+  [47, 'PC-8000/8800', ['quasi88_libretro'], ['.d88','.t88'], 'NEC - PC-8001 - PC-8801', 'PC-8800', '#475569', 'PC88', 'tile'],
+  [49, 'PC-FX', ['mednafen_pcfx_libretro'], [], 'NEC - PC-FX', 'PC-FX', '#e5e7eb', 'PCFX', 'disc', '#222'],
+  [51, 'Atari 7800', ['prosystem_libretro'], ['.a78'], 'Atari - 7800', 'ATARI 7800', '#1f2937', 'A78', 'atari'],
+  [53, 'WonderSwan', ['mednafen_wswan_libretro'], ['.ws','.wsc'], ['Bandai - WonderSwan','Bandai - WonderSwan Color'], 'WONDERSWAN', '#4338ca', 'WS', 'tile'],
+  [56, 'Neo Geo CD', ['neocd_libretro','geolith_libretro'], [], 'SNK - Neo Geo CD', 'NEO GEO CD', '#1e3a8a', 'NGCD', 'disc'],
+  [57, 'Fairchild Channel F', ['freechaf_libretro'], ['.chf'], 'Fairchild - Channel F', 'CHANNEL F', '#44403c', 'CHF', 'atari'],
+  [63, 'Watara Supervision', ['potator_libretro'], ['.sv'], 'Watara - Supervision', 'SUPERVISION', '#3f6212', 'SV', 'gb'],
+  [69, 'Mega Duck', ['sameduck_libretro'], [], 'Welback - Mega Duck', 'MEGA DUCK', '#a16207', 'DUCK', 'gb'],
+  [71, 'Arduboy', ['ardens_libretro','arduous_libretro'], ['.hex','.arduboy'], 'Arduboy Inc - Arduboy', 'ARDUBOY', '#0e7490', 'ARDU', 'tile'],
+  [72, 'WASM-4', ['wasm4_libretro'], ['.wasm'], '', 'WASM-4', '#6d28d9', 'W4', 'tile'],
+  [76, 'PC Engine CD', ['mednafen_pce_fast_libretro','mednafen_supergrafx_libretro'], [], 'NEC - PC Engine CD - TurboGrafx-CD', 'PC ENGINE CD', '#d4d4d8', 'PCECD', 'disc', '#222'],
+  [78, 'Nintendo DSi', ['melondsds_libretro'], ['.dsi'], 'Nintendo - Nintendo DSi', 'NINTENDO DSi', '#e5e7eb', 'DSi', 'card', '#222'],
+  [80, 'Uzebox', ['uzem_libretro'], ['.uze'], 'Uzebox - Uzebox', 'UZEBOX', '#374151', 'UZE', 'tile'],
+  [81, 'Famicom Disk System', ['mesen_libretro'], ['.fds'], 'Nintendo - Family Computer Disk System', 'DISK SYSTEM', '#ca8a04', 'FDS', 'tile'],
+];
+CORE_CANDS[27].push('geolith_libretro');
+for (const [id, name, cores, exts, lrt, n, c, , form, t] of MORE_SYS) {
+  SYSTEMS[id] = [name, cores[0]]; CORE_CANDS[id] = cores;
+  for (const e of exts) EXT[e] = id;
+  if (lrt) LRT[id] = lrt;
+  CONS[id] = { n, c, ar: form === 'disc' ? 1 : .72, ...(t ? { t } : {}), ...(form === 'disc' ? { k:'disc' } : {}) };
+}
+EXT['.neo'] = 27;
+// consoles sur disque (lancées par RALibretro) : icône de disque au chargement
+const DISC_SYS = new Set([12, ...MORE_SYS.filter((x) => x[8] === 'disc').map((x) => x[0])]);
+// extensions partagées par plusieurs consoles (.bin, .zip, .chd…) : la console est devinée par le nom du dossier
+// (ex. « G:\\roms\\Saturn\\… »). Ordre important : « Neo Geo CD » avant « Neo Geo », « PC Engine CD » avant « PC Engine »…
+const SYS_HINTS = [
+  [/sega ?cd|mega ?-?cd/, 9], [/32x/, 10], [/jaguar/, 17], [/odyssey|videopac/, 23], [/virtual ?boy/, 28], [/\bmsx/, 29], [/sg-?1000/, 33],
+  [/amstrad|\bcpc\b/, 37], [/saturn/, 39], [/dreamcast/, 40], [/\b3do\b/, 43], [/coleco/, 44], [/intellivision/, 45], [/vectrex/, 46],
+  [/pc-?88|pc-?80|pc-?8001|pc-?8801/, 47], [/pc-?fx/, 49], [/7800/, 51], [/wonder ?swan/, 53], [/neo ?-?geo ?cd/, 56], [/channel ?f\b|fairchild/, 57],
+  [/supervision|watara/, 63], [/mega ?duck|cougar ?boy/, 69], [/arduboy/, 71], [/wasm-?4/, 72], [/(pc ?engine|turbo ?grafx|pce|tg)[ -]?(cd|16 ?cd)/, 76],
+  [/\bdsi\b/, 78], [/uzebox/, 80], [/disk ?system|\bfds\b/, 81], [/pok[eé]mon ?mini/, 24],
+  [/mega ?drive|genesis/, 1], [/nintendo ?64|\bn64\b/, 2], [/super ?nintendo|super ?famicom|\bsnes\b/, 3], [/game ?boy ?advance|\bgba\b/, 5],
+  [/game ?boy ?colou?r|\bgbc\b/, 6], [/game ?boy|\bgb\b/, 4], [/\bnes\b|famicom|nintendo entertainment/, 7], [/pc ?engine|turbo ?grafx|supergrafx/, 8],
+  [/master ?system|\bsms\b/, 11], [/playstation(?! ?[2-5]| ?portable| ?vita)|\bpsx\b|\bps1\b/, 12], [/lynx/, 13], [/neo ?-?geo ?pocket|\bngpc?\b/, 14],
+  [/game ?gear/, 15], [/nintendo ?ds\b|\bnds\b/, 18], [/2600|\bvcs\b/, 25], [/arcade|fbneo|fba\b|\bmame|neo ?-?geo/, 27],
+];
+const AMBIG_EXT = new Set(['.bin', '.rom', '.zip', '.dsk', '.img', '.chd', '.cue', '.iso']);
+const HINT_DISC = new Set([9, 12, 39, 43, 49, 56, 76]);   // .iso / .cue / .chd : seulement ces consoles (sinon Dolphin, PCSX2… comme avant)
+function sysFromPath(p) {
+  const dir = p.slice(0, Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'))).toLowerCase();
+  const h = SYS_HINTS.find(([re]) => re.test(dir));
+  return h ? h[1] : 0;
+}
+// console d'un fichier trouvé par le scan : 0 = à ignorer (extension partagée sans dossier reconnaissable)
+function scanSys(p) {
+  const ext = extOf(p);
+  if (!AMBIG_EXT.has(ext)) return -1;   // extension propre : comme avant
+  const h = sysFromPath(p);
+  if (['.cue', '.chd', '.iso'].includes(ext)) return HINT_DISC.has(h) || h === 40 ? h : -1;
+  return h;
+}
+const SCAN_EXTS = () => [...new Set([...Object.keys(EXT), ...Object.keys(EXT_EMU), ...AMBIG_EXT])];
+// pistes .bin / .img d'un jeu sur disque : ignorées quand le dossier a déjà son .cue / .gdi (sinon le jeu apparaît en double)
+function keepScanned(files) {
+  const dirOf = (p) => p.slice(0, Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'))).toLowerCase();
+  const sheets = new Set(files.filter((p) => ['.cue', '.gdi', '.ccd'].includes(extOf(p))).map(dirOf));
+  return files.filter((p) => scanSys(p) !== 0 && !(['.bin', '.img'].includes(extOf(p)) && sheets.has(dirOf(p))));
+}
 function styleOf(g) {
   const e = emuOf(g);
   if (e.kind === 'libretro') {
@@ -1522,7 +1599,7 @@ function dice(a, b) {
   for (const t of a.set) if (b.set.has(t)) n++;
   return (2 * n) / (a.set.size + b.set.size);
 }
-const HASHABLE = new Set([1, 2, 3, 4, 5, 6, 7, 8, 11, 13, 14, 15, 18, 24, 25, 27]);
+const HASHABLE = new Set([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 17, 18, 23, 24, 25, 27, 28, 29, 33, 37, 44, 45, 46, 47, 51, 53, 57, 63, 69, 71, 72, 78, 80, 81]);
 const tIdx = {};
 let thumbBusy = false;
 
@@ -1580,7 +1657,7 @@ async function autoMatch() {
 /* ---------- jaquettes : libretro-thumbnails (recherche floue) puis RetroAchievements ---------- */
 function thumbFolders(g) {
   const e = emuOf(g);
-  if (e.kind === 'libretro') return LRT[g.system] ? [LRT[g.system]] : [];
+  if (e.kind === 'libretro') return LRT[g.system] ? [].concat(LRT[g.system]) : [];
   const P = { wii:['Nintendo - Wii'], gc:['Nintendo - GameCube'], ps2:['Sony - PlayStation 2'], psp:['Sony - PlayStation Portable'] };
   if (P[g.platform]) return P[g.platform];
   if (e.id === 'azahar') return ['Nintendo - Nintendo 3DS'];
@@ -1771,6 +1848,7 @@ const scheduleRA = () => { clearTimeout(raT); raT = setTimeout(() => ensureRA(cu
 /* ---------- accueil : cover flow par console ---------- */
 const FLOWC = { 1:'#2563eb', 2:'#16a34a', 3:'#7c3aed', 4:'#84a526', 5:'#4f46e5', 6:'#c026d3', 7:'#dc2626', 8:'#f59e0b', 11:'#2563eb',
   12:'#3b82f6', 13:'#ea580c', 14:'#0891b2', 15:'#0ea5e9', 18:'#64748b', 24:'#2f5fb3', 25:'#a16207', 27:'#be123c' };
+for (const x of MORE_SYS) FLOWC[x[0]] = x[6];
 const FLOW_HINTS = [['A','Jouer'], ['X','Options'], ['Y','Favori'], ['LB / RB','Console'], ['Gauche / Droite','Jeux'], ['Haut / Bas','Console']];
 let fcons = [], fci = 0, fgames = [], fi = 0;
 const fpos = {};
@@ -1815,6 +1893,7 @@ const TAB_ABBR = { 'Game Boy':'GB', 'Game Boy Color':'GBC', 'Game Boy Advance':'
   'Super Nintendo':'SNES', 'NES':'NES', 'Mega Drive / Genesis':'MD', 'Master System':'SMS', 'Game Gear':'GG', 'PlayStation':'PS1', 'PlayStation 2':'PS2',
   'PSP':'PSP', 'PC Engine':'PCE', 'Atari 2600':'A26', 'Pokémon Mini':'PM', 'Atari Lynx':'LNX', 'Neo Geo Pocket':'NGP', 'Arcade':'ARC', 'Wii':'Wii', 'GameCube':'GC',
   'Nintendo Switch':'NSW', 'Saturn':'SAT', 'Dreamcast':'DC', 'Virtual Boy':'VB', 'WonderSwan':'WS' };
+for (const x of MORE_SYS) TAB_ABBR[x[1]] = x[7];
 // couleur d'une console : choisie par l'utilisateur, sinon celle de son système
 function consColor(t) {
   if (!t) return '#5b46d6';
@@ -2553,7 +2632,7 @@ async function launch(g, opts = {}) {
   const embed = opts.embed !== undefined ? opts.embed : cfg.embedGames !== false;
   if (embed) { args = args.filter((a) => !FS_FLAGS.has(a.toLowerCase())); enterGame(g); }   // fenêtre intégrée : pas de plein écran de l'émulateur
   const sync = cfg.shareSaves !== false || emu.id === 'cemu' ? { gameId: g.id, rom: rom, emu: plainEmu(emu), emus: cfg.emulators.map(plainEmu), tid: g.wiiuTid || '', title: g.title || '' } : null;
-  const r = await api.launch({ exe: emu.exe, args, gameId: g.id, hide: cfg.hideWhilePlaying !== false, embed, rect: embed ? gameRect() : null, mode: cfg.embedMode || 'overlay', stream: !!cfg.streamMirror, sync, cover: { title: g.title, emu: emu.name, id: emu.id, img: artUrl(g), c: flowColor(g), f: cartForm(g, emu), k: (/^(dolphin|pcsx2|cemu|ppsspp)$/.test(emu.id) || g.platform === 'ps1' || g.system === 12) ? 'disc' : 'cart' } });
+  const r = await api.launch({ exe: emu.exe, args, gameId: g.id, hide: cfg.hideWhilePlaying !== false, embed, rect: embed ? gameRect() : null, mode: cfg.embedMode || 'overlay', stream: !!cfg.streamMirror, sync, cover: { title: g.title, emu: emu.name, id: emu.id, img: artUrl(g), c: flowColor(g), f: cartForm(g, emu), k: (/^(dolphin|pcsx2|cemu|ppsspp)$/.test(emu.id) || g.platform === 'ps1' || (hasLib(g) && DISC_SYS.has(g.system))) ? 'disc' : 'cart' } });
   if (!r.ok) { if (embed) leaveGame(); return toast(r.error); }
   playing = g; playStart = Date.now(); presence(g);
   if (g.raId > 0) loadProg(g).then(() => { if (playing === g) presence(g); });
@@ -3026,12 +3105,12 @@ async function rescanFolders(silent) {
   rescanning = true; clearTimeout(rescanTimer);
   let added = 0, moved = 0, removed = 0, waiting = false;
   try {
-    const exts = [...Object.keys(EXT), ...Object.keys(EXT_EMU)];
+    const exts = SCAN_EXTS();
     const found = new Set(), present = [];
     for (const dir of cfg.folders || []) {
       const res = await api.scanPath(dir, exts);
       if (res.missing) continue;   // dossier absent (disque débranché) : on ne touche à rien
-      present.push(dir); res.files.forEach((p) => found.add(p));
+      present.push(dir); keepScanned(res.files).forEach((p) => found.add(p));
     }
     const known = new Set(cfg.games.map((g) => g.path));
     let fresh = [...found].filter((p) => !known.has(p));
@@ -3498,13 +3577,20 @@ async function openFriends() {
 }
 
 /* ---------- identification des disques (Wii, GameCube, PS1, PS2, PSP, DS) ---------- */
-const DISC_EXT = new Set(['.iso', '.wbfs', '.rvz', '.wia', '.gcz', '.gcm', '.cso', '.cue', '.bin', '.img', '.nds']);
+const DISC_EXT = new Set(['.iso', '.wbfs', '.rvz', '.wia', '.gcz', '.gcm', '.cso', '.cue', '.bin', '.img', '.nds', '.cdi']);
 const DISC_EMU = { wii:'dolphin', gc:'dolphin', ps2:'pcsx2', psp:'ppsspp' };
+// disques et cartes reconnus par leur contenu, lancés par RALibretro (id de console RetroAchievements)
+const DISC_RA = { segacd:9, saturn:39, dc:40, '3do':43, pcfx:49, neocd:56, pcecd:76, dsi:78 };
 function applyDisc(g, r) {
   const before = `${g.emulator}|${g.platform}|${g.system}`;
   g.disc = r.platform || 'unknown'; g.serial = r.id || '';
   if (DISC_EMU[r.platform]) { g.emulator = DISC_EMU[r.platform]; g.platform = r.platform; g.system = 0; g.core = ''; }
   else if (r.platform === 'ps1') { g.emulator = 'ralibretro'; g.platform = 'ps1'; g.system = 12; g.core = g.core || SYSTEMS[12][1]; }
+  else if (DISC_RA[r.platform]) { const s = DISC_RA[r.platform]; g.emulator = 'ralibretro'; delete g.platform; if (g.system !== s) { g.system = s; g.core = SYSTEMS[s][1]; } }
+  else if (hasLib(g) && DISC_SYS.has(g.system)) {   // disque non reconnu (ex. .chd compressé) : console devinée par le nom du dossier
+    const h = sysFromPath(g.path);
+    if (DISC_SYS.has(h) && h !== g.system) { g.system = h; g.core = SYSTEMS[h][1]; }
+  }
   if (before !== `${g.emulator}|${g.platform}|${g.system}`) {   // reclassé : on refait jaquette et succès
     delete g.thumbV; delete g.thumb; delete g.raBoxTried;
     if (!g.raManual) { delete g.raId; delete g.raV; delete g.raBox; delete g.raIcon; delete g.raTitle; }
@@ -3527,8 +3613,8 @@ async function identifyDiscs() {
 
 /* ---------- ajout / scan ---------- */
 function makeGame(path) {
-  const ext = extOf(path), system = EXT[ext] || 0;
-  return { id: uid(), title: stem(path), path, emulator: emuForExt(ext, path), system, core: system ? SYSTEMS[system][1] : '',
+  const ext = extOf(path), hint = scanSys(path), system = hint > 0 ? hint : EXT[ext] || 0;
+  return { id: uid(), title: stem(path), path, emulator: hint > 0 ? 'ralibretro' : emuForExt(ext, path), system, core: system ? SYSTEMS[system][1] : '',
     cover: '', favorite: false, lastPlayed: 0, playCount: 0, added: Date.now() };
 }
 async function addFiles() {
@@ -3542,9 +3628,9 @@ async function addFiles() {
 }
 async function scan() {
   const known = new Set(cfg.games.map((g) => g.path));
-  const res = await api.scanFolder([...Object.keys(EXT), ...Object.keys(EXT_EMU)]);
+  const res = await api.scanFolder(SCAN_EXTS());
   if (res.dir) { cfg.folders = cfg.folders || []; if (!cfg.folders.includes(res.dir)) { cfg.folders.push(res.dir); api.watchRoms(cfg.folders); } }
-  const found = res.files.filter((p) => !known.has(p));
+  const found = keepScanned(res.files).filter((p) => !known.has(p));
   found.forEach((p) => cfg.games.push(makeGame(p)));
   await identifyDiscs(); save(); render(); autoMatch(); findThumbs();
   const sk = Object.entries(res.skipped || {}).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([e, n]) => `${e} ×${n}`).join(', ');
@@ -3556,7 +3642,7 @@ function openEdit(g, isNew) {
   return new Promise((resolve) => {
     const d = $('#dlg'); let ok = false;
     $('#f-name').value = g.title; $('#f-core').value = g.core; $('#f-raid').value = g.raQuery || (g.raId > 0 ? g.raId : '');
-    $('#f-system').innerHTML = '<option value="0">— choisir —</option>' + Object.entries(SYSTEMS).map(([id, v]) => `<option value="${id}" ${Number(id) === g.system ? 'selected' : ''}>${esc(v[0])}</option>`).join('');
+    $('#f-system').innerHTML = '<option value="0">— choisir —</option>' + Object.entries(SYSTEMS).sort((a, b) => a[1][0].localeCompare(b[1][0])).map(([id, v]) => `<option value="${id}" ${Number(id) === g.system ? 'selected' : ''}>${esc(v[0])}</option>`).join('');
     $('#f-emu').innerHTML = cfg.emulators.map((e) => `<option value="${esc(e.id)}" ${e.id === g.emulator ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
     const sync = () => { const e = cfg.emulators.find((x) => x.id === $('#f-emu').value); $('#f-lib').style.display = e && e.kind === 'libretro' ? '' : 'none'; };
     $('#f-emu').onchange = sync; sync();
@@ -3916,6 +4002,7 @@ function openMenu(g = cur()) {
 /* ---------- écran de jeu : l'émulateur est intégré dans la zone #gview ---------- */
 // forme de la cartouche sur l'écran de chargement, selon la console (id de système RetroAchievements ou émulateur)
 const CART_FORM = { 4:'gb', 6:'gb', 5:'gba', 7:'nes', 3:'snes', 2:'n64', 1:'md', 18:'card', 11:'tile', 15:'tile', 8:'tile', 14:'tile', 13:'tile', 24:'tile', 25:'atari', 28:'gba', 53:'tile' };
+for (const x of MORE_SYS) if (x[8] !== 'disc') CART_FORM[x[0]] = x[8];
 function cartForm(g, emu) {
   if (emu.id === 'azahar') return 'card';
   if (emu.id === 'switch' || emu.id === 'eden') return 'mini';
@@ -4174,7 +4261,9 @@ function raMatches(q) {
 // consoles : nom RA ou abréviation courante
 const CONS_ALIAS = { nes: 'NES/Famicom', famicom: 'NES/Famicom', snes: 'SNES/Super Famicom', sfc: 'SNES/Super Famicom', n64: 'Nintendo 64', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance',
   ds: 'Nintendo DS', nds: 'Nintendo DS', dsi: 'Nintendo DSi', gc: 'GameCube', ngc: 'GameCube', ps1: 'PlayStation', psx: 'PlayStation', ps2: 'PlayStation 2', psp: 'PlayStation Portable', md: 'Genesis/Mega Drive',
-  megadrive: 'Genesis/Mega Drive', sms: 'Master System', gg: 'Game Gear', pce: 'PC Engine/TurboGrafx-16', dc: 'Dreamcast', sat: 'Saturn', vb: 'Virtual Boy', ngp: 'Neo Geo Pocket', ws: 'WonderSwan', pm: 'Pokemon Mini', pokemini: 'Pokemon Mini', pokemonmini: 'Pokemon Mini', a2600: 'Atari 2600', lynx: 'Atari Lynx' };
+  megadrive: 'Genesis/Mega Drive', sms: 'Master System', gg: 'Game Gear', pce: 'PC Engine/TurboGrafx-16', dc: 'Dreamcast', sat: 'Saturn', vb: 'Virtual Boy', ngp: 'Neo Geo Pocket', ws: 'WonderSwan', pm: 'Pokemon Mini', pokemini: 'Pokemon Mini', pokemonmini: 'Pokemon Mini', a2600: 'Atari 2600', lynx: 'Atari Lynx',
+  scd: 'Sega CD', megacd: 'Sega CD', jag: 'Atari Jaguar', o2: 'Magnavox Odyssey 2', cpc: 'Amstrad CPC', coleco: 'ColecoVision', intv: 'Intellivision', a7800: 'Atari 7800',
+  ngcd: 'Neo Geo CD', fds: 'Famicom Disk System', pcecd: 'PC Engine CD/TurboGrafx-CD', '3do': '3DO Interactive Multiplayer', pc88: 'PC-8000/8800', wsc: 'WonderSwan' };
 let raConsList = null;
 function consMatches(q) {
   if (!raCat) return [];
@@ -4785,7 +4874,7 @@ async function openInstall(id) {
   if (id === 'ralibretro') {
     const refresh = async () => {
       const have = emu.exe && /ralibretro/i.test(emu.exe.split(/[\\/]/).pop()) && (await api.filesExist([emu.exe]))[0] ? (await api.coresInstalled(emu.exe)) || [] : null;
-      const miss = have ? BASE_CORES.filter((c) => !have.includes(c)) : [];
+      const miss = have ? baseCores().filter((c) => !have.includes(c)) : [];
       cb.hidden = !have || !miss.length;
       cb.textContent = have && have.length ? `Cores manquants (${miss.length})` : `Cores de base (${miss.length})`;
       cb.onclick = async () => {
@@ -4916,7 +5005,9 @@ async function fixEmuPath(id) {   // appelé depuis le message de démarrage « 
   emu.exe = p; save(); render(); toast(`${emu.name} : nouveau chemin enregistré.`);
 }
 /* ---------- cores RALibretro : téléchargement du core manquant, ou des cores de base ---------- */
-const BASE_CORES = [...new Set(Object.values(CORE_CANDS).map((c) => c[0]))];
+// cores de base : consoles historiques d'Emuglob + celles des jeux de la bibliothèque (pas les 30 autres d'un coup)
+const BASE_SYS = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 18, 25, 27];
+const baseCores = () => [...new Set([...BASE_SYS, ...cfg.games.filter(hasLib).map((g) => g.system)].map((s) => (CORE_CANDS[s] || [])[0]).filter(Boolean))];
 async function downloadCores(emu, list, state) {
   const fails = [];
   for (const [i, core] of list.entries()) {
@@ -4955,7 +5046,7 @@ function openCores() {   // section Paramètres : cores par console, installés 
       $('#co-list').innerHTML = ''; $('#co-base').disabled = true;
       $('#co-state').textContent = `Le chemin de RALibretro pointe vers ${emu.exe.split(/[\\/]/).pop()}, pas vers RALibretro.exe. Corrige-le dans Paramètres, Émulateurs.`; return;
     }
-    const have = await api.coreList(emu.exe), miss = BASE_CORES.filter((c) => !have[c]);
+    const have = await api.coreList(emu.exe), miss = baseCores().filter((c) => !have[c]);
     $('#co-base').disabled = busy || !miss.length;
     $('#co-base').textContent = miss.length ? `Installer les cores de base (${miss.length})` : 'Cores de base installés';
     const used = new Set(cfg.games.map((g) => g.core));
@@ -4978,7 +5069,7 @@ function openCores() {   // section Paramètres : cores par console, installés 
     const r = await api.coreDelete(emu.exe, b.dataset.rm);
     $('#co-state').textContent = r.ok ? `${b.dataset.rm} supprimé.` : 'Échec : ' + r.error; draw();
   };
-  $('#co-base').onclick = async () => { const have = await api.coreList(emu.exe); run(BASE_CORES.filter((c) => !have[c]), 'installé(s)'); };
+  $('#co-base').onclick = async () => { const have = await api.coreList(emu.exe); run(baseCores().filter((c) => !have[c]), 'installé(s)'); };
   $('#co-ok').onclick = () => d.close();
   $('#co-state').textContent = ''; d.showModal(); draw();
 }
@@ -5150,7 +5241,10 @@ async function hintRalib() {   // première ouverture sans RALibretro : on indiq
     delete g.thumbTried; delete g.missing;
     if (BAD_CORES.has(g.core) && SYSTEMS[g.system]) g.core = SYSTEMS[g.system][1];   // anciens cores par défaut invalides
     if (!g.system && g.emulator === 'ralibretro' && EXT_EMU[extOf(g.path)]) g.emulator = emuForExt(extOf(g.path), g.path);   // ex. jeux Wii ajoutés avant le support de Dolphin
+    // toutes les consoles RALibretro : disques PS1 « inconnus » (Saturn, Sega CD…) et cartes DS (DSi) identifiés à nouveau, une fois
+    if (!cfg.allSysV && hasLib(g) && ((g.system === 12 && g.disc === 'unknown') || g.system === 18)) delete g.disc;
   });
+  cfg.allSysV = 1;
   applyWall();
   render();
   requestAnimationFrame(() => window.hideSplash && window.hideSplash());

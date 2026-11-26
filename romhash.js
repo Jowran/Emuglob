@@ -66,7 +66,7 @@ function fileReader(file) {
 function romHash(file, system) {
   const ext = path.extname(file).toLowerCase();
   if (system === 27) return md5(Buffer.from(path.basename(file, ext))); // arcade : nom du fichier sans extension
-  if (system === 18) {
+  if (system === 18 || system === 78) {   // DS et DSi : même méthode
     if (ext === '.zip') { const z = readZip(file); return z ? ndsHash((p, n) => z.subarray(p, p + n)) : ''; }
     const f = fileReader(file);
     try { return ndsHash(f.read); } finally { f.close(); }
@@ -77,6 +77,12 @@ function romHash(file, system) {
   if (!buf) return '';
   switch (system) {
     case 1: case 4: case 6: case 11: case 14: case 15: case 24: case 25: break;
+    // fichier entier (méthode rcheevos)
+    case 10: case 17: case 23: case 28: case 29: case 33: case 37: case 44: case 45: case 46: case 47:
+    case 53: case 57: case 63: case 69: case 72: case 80: break;
+    case 51: if (buf.toString('latin1', 1, 10) === 'ATARI7800') buf = buf.subarray(128); break;   // en-tête .a78
+    case 81: if (buf.toString('latin1', 0, 4) === 'FDS\x1a') buf = buf.subarray(16); break;
+    case 71: buf = Buffer.from(buf.toString('latin1').replace(/\r\n/g, '\n'), 'latin1'); break;   // Arduboy (.hex) : fins de ligne Unix
     case 5: buf = buf.subarray(0, 16 * 1024 * 1024); break;
     case 7: if (buf.length > 16 && buf.toString('latin1', 0, 4) === 'NES\x1a') buf = buf.subarray(16); break;
     case 3: if (buf.length % 1024 === 512) buf = buf.subarray(512); break;

@@ -41,6 +41,7 @@ function identifyIso(fd) {
   const root = { lba: pvd.readUInt32LE(156 + 2), size: pvd.readUInt32LE(156 + 10) };
   const dir = readExtent(fd, lay, root.lba, root.size);
   if (findEntry(dir, 'PSP_GAME')) return { platform: 'psp', id: '' };
+  if (findEntry(dir, 'IPL.TXT')) return { platform: 'neocd', id: '' };
   const cnf = findEntry(dir, 'SYSTEM.CNF');
   if (!cnf) return { platform: 'unknown', id: '' };
   const txt = readExtent(fd, lay, cnf.lba, Math.min(cnf.size, 2048)).toString('latin1');
@@ -51,18 +52,45 @@ function identifyIso(fd) {
   return { platform: 'unknown', id: '' };
 }
 
+// signatures en tête de la piste de données (secteur brut 2352 : données à +16 en mode 1, +24 en mode 2)
+const SIGS = [['SEGADISCSYSTEM', 'segacd'], ['SEGA SEGASATURN', 'saturn'], ['SEGA SEGAKATANA', 'dc']];
+function sniff(fd) {
+  const b = readAt(fd, 0, 0x9000);
+  for (const off of [0, 16, 24]) {
+    const t = b.toString('latin1', off, off + 16);
+    for (const [sig, platform] of SIGS) if (t.startsWith(sig)) return platform;
+    if (b.length >= off + 7 && b[off] === 1 && b.readUInt32BE(off + 1) === 0x5a5a5a5a && b[off + 5] === 0x5a && b[off + 6] === 1) return '3do';   // volume Opera
+  }
+  const txt = b.toString('latin1');
+  if (txt.includes('PC-FX:Hu_CD-ROM')) return 'pcfx';
+  if (txt.includes('PC Engine CD-ROM SYSTEM')) return 'pcecd';
+  return '';
+}
+// .cue : fichier de la première piste de données (la piste 1 est parfois audio, ex. PC Engine CD)
+function cueData(file) {
+  const txt = fs.readFileSync(file, 'latin1');
+  let cur = '', first = '';
+  for (const line of txt.split(/\r?\n/)) {
+    const f = /^\s*FILE\s+"([^"]+)"/i.exec(line) || /^\s*FILE\s+(\S+)/i.exec(line);
+    if (f) { cur = f[1]; first = first || cur; continue; }
+    if (cur && /^\s*TRACK\s+\d+\s+MODE/i.test(line)) return path.resolve(path.dirname(file), cur);
+  }
+  return first ? path.resolve(path.dirname(file), first) : '';
+}
+
 function identify(file) {
   let ext = path.extname(file).toLowerCase();
   if (ext === '.cue') {   // le .cue pointe vers le .bin
     try {
-      const m = /FILE\s+"([^"]+)"/i.exec(fs.readFileSync(file, 'latin1'));
-      if (m) { file = path.resolve(path.dirname(file), m[1]); ext = path.extname(file).toLowerCase(); }
+      const d = cueData(file);
+      if (d) { file = d; ext = path.extname(file).toLowerCase(); }
     } catch { return { platform: 'unknown', id: '' }; }
   }
+  if (ext === '.gdi') return { platform: 'dc', id: '' };
   const fd = fs.openSync(file, 'r');
   try {
     const head = readAt(fd, 0, 0x40);
-    if (ext === '.nds') return { platform: 'nds', id: head.toString('latin1', 0x0c, 0x10).replace(/[^A-Za-z0-9]/g, '') };
+    if (ext === '.nds' || ext === '.dsi') return { platform: head[0x12] === 3 ? 'dsi' : 'nds', id: head.toString('latin1', 0x0c, 0x10).replace(/[^A-Za-z0-9]/g, '') };   // 0x12 = 3 : jeu DSi uniquement
     if (isWii(head, 0)) return { platform: 'wii', id: gameId(head, 0) };
     if (isGc(head, 0)) return { platform: 'gc', id: gameId(head, 0) };
     if (head.toString('latin1', 0, 4) === 'WBFS') {   // WBFS : copie de l'en-tête du disque au 2e secteur
@@ -75,6 +103,9 @@ function identify(file) {
       return { platform: isGc(h, 0) && !isWii(h, 0) ? 'gc' : 'wii', id: gameId(h, 0) };
     }
     if (ext === '.gcm' || ext === '.gcz') return { platform: 'gc', id: '' };
+    const sn = sniff(fd);
+    if (sn) return { platform: sn, id: '' };
+    if (ext === '.cdi') return { platform: 'dc', id: '' };   // DiscJuggler : presque toujours un jeu Dreamcast
     return identifyIso(fd) || { platform: 'unknown', id: '' };
   } finally {
     fs.closeSync(fd);
