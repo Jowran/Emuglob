@@ -111,12 +111,16 @@ function whyMissing(exe) {
   if (!fs.existsSync(dir)) return 'son dossier a été déplacé, renommé ou supprimé';
   return `le dossier existe mais ${path.basename(exe)} n'y est plus (supprimé ou renommé)`;
 }
+// mode portable : main.js enregistre les chemins du même disque sous la forme « $EMUGLOB$relatif » (voir cfgOut)
+const PTOKEN = '$EMUGLOB$';
+const expandPath = (s) => (typeof s === 'string' && s.startsWith(PTOKEN) ? path.resolve(PORT_BASE, s.slice(PTOKEN.length) || '.') : s);
 function checkEmulators(cfg) {
   let found = {};
   try { found = require('./emucfg.js').detect(app.isPackaged ? EXE_DIR : path.join(HERE, '..')); } catch { /* détection facultative */ }
   const list = (Array.isArray(cfg.emulators) ? cfg.emulators : []).filter((e) => !(e && found[e.id]));   // sera remplacé par celui du dossier « emulators »
   const seen = new Set(), out = [];
-  for (const e of list.concat(cfg.ralibretro && !found.ralibretro ? [{ name: 'RALibretro', exe: cfg.ralibretro }] : [])) {
+  for (const e0 of list.concat(cfg.ralibretro && !found.ralibretro ? [{ name: 'RALibretro', exe: cfg.ralibretro }] : [])) {
+    const e = e0 && { ...e0, exe: expandPath(e0.exe) };
     if (!e || !e.exe || typeof e.exe !== 'string' || seen.has(e.exe.toLowerCase())) continue;
     seen.add(e.exe.toLowerCase());
     if (fs.existsSync(e.exe)) continue;
@@ -173,7 +177,7 @@ if (checkInternal() === true) {
       started = true;
       process.removeListener('uncaughtException', onCrash);
       process.removeListener('unhandledRejection', onCrash);
-      if (warns.length) showWarnings(win, warns);
+      if (warns.length) { const w = warns; warns = []; showWarnings(win, w); }   // une seule fois (pas à chaque écran de chargement / bulle)
     });
   });
 

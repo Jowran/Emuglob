@@ -2494,6 +2494,7 @@ async function launch(g, opts = {}) {
     if (playing && g.id === playing.id) return resumeGame();
     return toast(`${playing ? playing.title : 'Un jeu'} tourne encore : reprends-le ou ferme-le avant d'en lancer un autre.`);
   }
+  if (playing) return toast(`${playing.title} tourne encore : ferme-le avant d'en lancer un autre.`);   // fenêtre séparée : un 2e jeu mélangerait temps de jeu, Discord et sauvegardes
   if (opts.rom === undefined) {   // jeu avec des subsets dans la bibliothèque : on demande lequel lancer
     const vars = subsetsOf(g);
     await nameSubsets(vars);

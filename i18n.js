@@ -287,6 +287,7 @@
     ["Touche {} · l'un sur l'autre ou côte à côte", '{} key · stacked or side by side'], ['Touche : {}', 'Key: {}'], ['Remettre {}', 'Reset to {}'], ['Disposition des écrans : {}.', 'Screen layout: {}.'],
     ['Installer la version {} ? Emuglob va se fermer puis se relancer. La version actuelle est gardée.', 'Install version {}? Emuglob will close and restart. The current version is kept.'],
     ["{} tourne encore : reprends-le ou ferme-le avant d'en lancer un autre.", '{} is still running: resume or close it before starting another one.'],
+    ["{} tourne encore : ferme-le avant d'en lancer un autre.", '{} is still running: close it before starting another one.'],
     ["Pour lancer les jeux {}, sélectionne l'exécutable (.exe) de {}.", 'To play {} games, select the {} executable (.exe).'], ["Pour lancer ce jeu, sélectionne l'exécutable (.exe) de {}.", 'To play this game, select the {} executable (.exe).'],
     ['il y a {} min', '{} min ago'], ['il y a {} h', '{} h ago'], ['il y a {} j', '{} d ago'], ['Vu {}', 'Seen {}'],
     ['{} h {} min', '{} h {} min'], ['{} {}/{} succès · {} pts', '{} {}/{} achievements · {} pts'], ['{}/{} succès', '{}/{} achievements'], ['{} succès', '{} achievements'],
