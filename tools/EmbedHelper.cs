@@ -132,11 +132,42 @@ public static class EmbedHelper
             hideProc = new WinEventProc(OnWinEvent);
             // 0x8000 CREATE … 0x800B LOCATIONCHANGE (dont SHOW 0x8002) ; hors contexte (0), on ignore nos propres événements (2)
             SetWinEventHook(0x8000, 0x800B, IntPtr.Zero, hideProc, 0, 0, 0x0002);
+            // retour sur Emuglob (Alt+Tab, barre des tâches) : le clavier / la manette sont rendus au jeu sans clic
+            fgProc = new WinEventProc(OnForeground);
+            SetWinEventHook(0x0003, 0x0003, IntPtr.Zero, fgProc, 0, 0, 0x0002);   // EVENT_SYSTEM_FOREGROUND
             // F11 : le clavier va à l'émulateur, Emuglob ne la verrait jamais ; crochet clavier limité au jeu intégré et à Emuglob
             keyProc = new KeyProc(OnKey);
             SetWindowsHookEx(13, keyProc, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
             MSG msg;
             while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) { TranslateMessage(ref msg); DispatchMessage(ref msg); }
+        });
+        t.IsBackground = true;
+        t.Start();
+    }
+
+    static WinEventProc fgProc;             // gardé en champ (ramasse-miettes)
+    static IntPtr lastFg = IntPtr.Zero;     // fenêtre au premier plan juste avant
+
+    // Emuglob revient au premier plan depuis une AUTRE application : le focus est rendu à l'émulateur intégré.
+    // Un clic sur Emuglob depuis le jeu (même processus que le jeu ou qu'Emuglob) ne déclenche rien.
+    static void OnForeground(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        IntPtr prev = lastFg;
+        lastFg = hwnd;
+        IntPtr emb, top; bool off;
+        lock (gate) { emb = embedded; top = topWin; off = parked; }
+        if (emb == IntPtr.Zero || top == IntPtr.Zero || off || !IsWindow(emb)) return;
+        bool toUs = hwnd == top || SameProcess(hwnd, top);
+        bool fromUs = prev != IntPtr.Zero && (prev == top || prev == emb || SameProcess(prev, top) || SameProcess(prev, emb));
+        if (!toUs || fromUs) return;
+        Thread t = new Thread(delegate ()
+        {
+            Thread.Sleep(80);   // Chromium finit d'abord sa propre activation (il prend le focus pour lui)
+            bool still;
+            lock (gate) { still = embedded == emb && !parked; }
+            IntPtr fg = GetForegroundWindow();
+            if (still && (fg == top || SameProcess(fg, top))) Focus();
         });
         t.IsBackground = true;
         t.Start();
