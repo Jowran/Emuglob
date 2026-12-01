@@ -13,18 +13,19 @@ const low = (s) => s.toLowerCase();
 
 // nom du fichier à l'intérieur d'un .zip (RALibretro nomme la sauvegarde d'après lui)
 function zipInnerName(file) {
+  let fd = null;
   try {
     const st = fs.statSync(file);
-    const fd = fs.openSync(file, 'r');
+    fd = fs.openSync(file, 'r');
     const n = Math.min(st.size, 65557), b = Buffer.alloc(n);
     fs.readSync(fd, b, 0, n, st.size - n);
     let e = n - 22;
     while (e >= 0 && b.readUInt32LE(e) !== 0x06054b50) e--;
-    if (e < 0) { fs.closeSync(fd); return null; }
+    if (e < 0) return null;
     const cdSize = b.readUInt32LE(e + 12), cdOff = b.readUInt32LE(e + 16), cnt = b.readUInt16LE(e + 10);
+    if (cdSize > 16 * 1048576) return null;   // zip abîmé ou zip64
     const cd = Buffer.alloc(cdSize);
     fs.readSync(fd, cd, 0, cdSize, cdOff);
-    fs.closeSync(fd);
     let off = 0;
     for (let i = 0; i < cnt && off + 46 <= cd.length; i++) {
       const nlen = cd.readUInt16LE(off + 28), elen = cd.readUInt16LE(off + 30), clen = cd.readUInt16LE(off + 32);
@@ -32,7 +33,7 @@ function zipInnerName(file) {
       off += 46 + nlen + elen + clen;
       if (!name.endsWith('/')) return name.split('/').pop();
     }
-  } catch { /* zip illisible */ }
+  } catch { /* zip illisible */ } finally { if (fd !== null) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }   // jamais de fichier laissé ouvert (ROM verrouillée)
   return null;
 }
 

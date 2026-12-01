@@ -1,0 +1,55 @@
+# Release automatique : à chaque tag vX.Y.Z poussé, GitHub construit l'exe Windows et publie la Release
+# (zip complet + app.asar, utilisé par la mise à jour automatique d'Emuglob).
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Vérifier que le tag = version de package.json
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "v$v" != "${GITHUB_REF_NAME}" ]; then echo "Le tag ${GITHUB_REF_NAME} ne correspond pas à package.json ($v)"; exit 1; fi
+
+      - name: Installer les outils de build
+        run: npm install --no-save --no-package-lock electron@33.4.11 @electron/packager@^20.3.0 @electron/asar
+
+      - name: Empreintes + app.asar
+        shell: bash
+        run: |
+          node tools/make-build-info.js
+          mkdir -p stage
+          cp -r package.json build-info.json assets tools *.js index.html loading.html stage/
+          npx asar pack stage app.asar
+
+      - name: Construire l'exe (dossier win32-x64)
+        run: npx electron-packager . Emuglob --platform=win32 --arch=x64 --out=dist --overwrite --asar --ignore="^/dist" --ignore="^/stage" --ignore="^/app.asar" --ignore="^/docs" --ignore="^/\.github" --icon=assets/logo.ico
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          Compress-Archive -Path "dist/Emuglob-win32-x64" -DestinationPath "Emuglob-$tag-win32-x64.zip"
+
+      - name: Publier la Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Emuglob ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            Emuglob-${{ github.ref_name }}-win32-x64.zip
+            app.asar

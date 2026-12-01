@@ -379,7 +379,8 @@ function romFiles(p) {
   walk(p, 0);
   const wiiu = path.extname(p).toLowerCase() === '.rpx' && path.basename(dir).toLowerCase() === 'code';
   const base = path.dirname(wiiu ? path.dirname(dir) : dir).toLowerCase();   // garde-fou : rien en dehors du dossier du jeu (ou de son parent), jamais une racine de disque
-  return [...out].filter((f) => path.parse(f).root !== f && f.toLowerCase() !== base && (f === p || f.toLowerCase().startsWith(base)));
+  const pre = base.endsWith(path.sep) ? base : base + path.sep;   // « G:\\1roms » ne doit pas autoriser « G:\\1roms-old\\… »
+  return [...out].filter((f) => path.parse(f).root !== f && f.toLowerCase() !== base && (f === p || f.toLowerCase().startsWith(pre)));
 }
 const inLibrary = (p) => (readCfg().games || []).some((g) => g.path === p);
 ipcMain.handle('rom:files', (_e, p) => (p && inLibrary(p) ? romFiles(p) : []));
@@ -516,7 +517,7 @@ function showCover(r, info) {
   hideCover(true);
   if (!win || win.isDestroyed() || !r || process.env.EMUGLOB_NO_COVER) return;
   coverRect = r;
-  cover = new BrowserWindow({ ...coverBounds(r), parent: win, frame: false, show: false, focusable: false, skipTaskbar: true, resizable: false, movable: false,
+  const cw = cover = new BrowserWindow({ ...coverBounds(r), parent: win, frame: false, show: false, focusable: false, skipTaskbar: true, resizable: false, movable: false,
     minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, backgroundColor: '#000000',
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
   cover.setAlwaysOnTop(true, 'pop-up-menu');   // au-dessus de la fenêtre de l'émulateur, quelle que soit la façon dont elle est intégrée
@@ -525,8 +526,8 @@ function showCover(r, info) {
   if (info.img && /^(file:|https:)/.test(info.img)) query.img = info.img;
   cover.loadFile(path.join(__dirname, 'loading.html'), { query });
   cover.once('ready-to-show', () => { if (cover && !cover.isDestroyed()) { cover.showInactive(); moveCover(coverRect); } });
-  cover.on('closed', () => { cover = null; });
-  setTimeout(() => hideCover(), 45000);   // sécurité : jamais d'écran de chargement bloqué
+  cover.on('closed', () => { if (cover === cw) cover = null; });   // un ancien écran qui se ferme ne doit pas faire oublier le nouveau
+  setTimeout(() => { if (cover === cw) hideCover(); }, 45000);   // sécurité : jamais d'écran de chargement bloqué (seulement celui-ci)
 }
 function hideCover(now) {
   const c = cover;
@@ -621,8 +622,8 @@ ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode,
       child.once('error', (err) => resolve({ ok: false, error: err.message }));
       child.once('spawn', () => {
         child.unref();
-        const t0 = Date.now();
-        current = { child, gameId, embedded: false, psb: powerSaveBlocker.start('prevent-display-sleep') };   // l'écran ne se met pas en veille (jeu à la manette)
+        const t0 = Date.now(), psb = powerSaveBlocker.start('prevent-display-sleep');
+        current = { child, gameId, embedded: false, psb };   // l'écran ne se met pas en veille (jeu à la manette)
         const legacyHide = () => {
           if (!hide) return;
           // on laisse l'émulateur ouvrir sa fenêtre par-dessus avant de masquer Emuglob (pas de bureau visible entre les deux)
@@ -634,7 +635,8 @@ ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode,
           const seconds = Math.round((Date.now() - t0) / 1000);
           hideCover(true);
           streamSource = null;
-          if (current && current.child === child) { try { powerSaveBlocker.stop(current.psb); } catch { /* déjà arrêté */ } current = null; }
+          try { powerSaveBlocker.stop(psb); } catch { /* déjà arrêté */ }   // toujours celui de CE jeu (sinon l'écran ne se met plus jamais en veille)
+          if (current && current.child === child) current = null;
           setImmersive(false);   // le jeu est fini : affichage d'avant
           if (helperObj && helperObj.alive) helperObj.send('lkey 0');   // touche « écrans DS » rendue
           embedLog(`émulateur fermé après ${seconds}s (code ${code})`);
@@ -1169,19 +1171,23 @@ function applyIps(src, p) {
 function applyBps(src, p) {
   if (p.toString('latin1', 0, 4) !== 'BPS1') throw new Error('Fichier BPS invalide.');
   let i = 4;
-  const num = () => { let d = 0, s = 1; for (;;) { const x = p[i++]; d += (x & 0x7f) * s; if (x & 0x80) break; s *= 128; d += s; } return d; };
+  const bad = () => { throw new Error('Fichier BPS abîmé.'); };   // patch tronqué / corrompu : erreur au lieu de figer Emuglob
+  const num = () => { let d = 0, s = 1; for (;;) { if (i >= p.length || s > 2 ** 48) bad(); const x = p[i++]; d += (x & 0x7f) * s; if (x & 0x80) break; s *= 128; d += s; } return d; };
+  if (p.length < 19) bad();
   const srcSize = num(), tgtSize = num(), meta = num(); i += meta;
+  if (tgtSize > 1024 * 1048576) bad();
   const end = p.length - 12, srcCrc = p.readUInt32LE(end), tgtCrc = p.readUInt32LE(end + 4);
   if (src.length !== srcSize || crc32(src) !== srcCrc) throw new Error('BADBASE');
   const out = Buffer.alloc(tgtSize);
   let o = 0, sRel = 0, tRel = 0;
   while (i < end) {
     const d = num(), cmd = d & 3, len = Math.floor(d / 4) + 1;
+    if (o + len > tgtSize) bad();
     if (cmd === 0) { src.copy(out, o, o, o + len); o += len; }
     else if (cmd === 1) { p.copy(out, o, i, i + len); i += len; o += len; }
     else { const x = num(), off = (x & 1 ? -1 : 1) * Math.floor(x / 2);
       if (cmd === 2) { sRel += off; src.copy(out, o, sRel, sRel + len); sRel += len; o += len; }
-      else { tRel += off; for (let k = 0; k < len; k++) out[o++] = out[tRel++]; } }
+      else { tRel += off; if (tRel < 0 || tRel >= o) bad(); for (let k = 0; k < len; k++) out[o++] = out[tRel++]; } }
   }
   if (crc32(out) !== tgtCrc) throw new Error('Résultat incorrect (CRC).');
   return out;
