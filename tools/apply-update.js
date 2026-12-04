@@ -20,9 +20,10 @@ const alive = (pid) => { try { process.kill(Number(pid), 0); return true; } catc
   try { data = fs.readFileSync(src); } catch (e) { log('lecture impossible : ' + e.message); }
   if (data) {
     const bak = dst + '.bak';
+    let kept = false;   // l'ancienne version n'est copiée qu'UNE fois : un essai raté à moitié ne doit pas écraser la bonne copie par un fichier tronqué
     for (let i = 0; i < 40 && !ok; i++) {   // les processus d'Electron peuvent mettre un instant à libérer le fichier
       try {
-        if (fs.existsSync(dst)) fs.copyFileSync(dst, bak);
+        if (!kept && fs.existsSync(dst)) { fs.copyFileSync(dst, bak); kept = true; }
         fs.writeFileSync(dst, data);
         ok = true;
       } catch (e) {

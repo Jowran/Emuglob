@@ -429,10 +429,11 @@ class Helper {
       }
     });
     this.proc.stderr.on('data', (d) => embedLog('module! ' + d.toString().trim()));
+    this.proc.stdin.on('error', (e) => { this.alive = false; embedLog('module stdin : ' + e.message); });   // tube fermé (module arrêté) : sans ça, EPIPE = erreur non gérée dans Emuglob
     this.proc.on('exit', () => { this.alive = false; });
     this.proc.on('error', (e) => { this.alive = false; embedLog('module erreur : ' + e.message); });
   }
-  send(line) { embedLog('->module ' + line); if (this.alive) this.proc.stdin.write(line + '\n'); }
+  send(line) { embedLog('->module ' + line); if (this.alive && this.proc.stdin.writable) this.proc.stdin.write(line + '\n'); }
   on(f) { this.listeners.add(f); return () => this.listeners.delete(f); }
 }
 
