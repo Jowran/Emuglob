@@ -554,7 +554,19 @@
   #gbar button:hover { border-color:#8f7bff; }
   #g-state { color:var(--muted); font-size:13px; }
   #gview { flex:1; position:relative; background:#000; }
-  body.immersive #gbar, body.immersive #gquick { display:none; }   /* plein écran du jeu : seule l'image reste */
+  body.immersive #gbar, body.immersive #gquick { display:none; }
+  /* manette : contour sur l'élément choisi (pop-ups, Succès, Amis, Profil, barre en jeu) ; disparaît dès que la souris bouge */
+  body.padnav dialog :focus:not(dialog), body.padnav #ov-tro :focus, body.padnav #ov-fr :focus, body.padnav #ov-pro :focus, body.padnav #game :focus, body.padnav #m-list :focus { outline:3px solid var(--acc); outline-offset:2px; }
+  body.padbar #gbar { box-shadow:inset 0 -3px 0 var(--acc); }
+  #osk { position:fixed; inset:auto 0 24px 0; margin:0 auto; width:min(720px, calc(100vw - 32px)); padding:14px; border:1px solid #3a3560; border-radius:16px; background:#1d1840; color:#fff; box-shadow:0 18px 40px rgba(0,0,0,.6); z-index:99999; overflow:visible; }
+  #osk:not(.open) { display:none; }
+  #osk .okr { display:flex; gap:6px; margin-bottom:6px; }
+  #osk .okk { flex:1; min-width:0; height:44px; display:flex; align-items:center; justify-content:center; border-radius:9px; background:rgba(255,255,255,.08); font-size:17px; cursor:pointer; user-select:none; }
+  #osk .okk.sp { flex:5; font-size:13px; } #osk .okk.fn { flex:1.5; font-size:15px; }
+  #osk .okk.lock { color:var(--acc); }
+  #osk .okk.on { background:var(--acc); color:#fff; box-shadow:0 0 0 2px #fff; }
+  #osk .okh { margin-top:4px; text-align:center; font-size:12px; color:var(--muted); }
+  body.light #osk { background:#fff; color:#1f2433; border-color:#e3e6ee; } body.light #osk .okk { background:rgba(0,0,0,.06); } body.light #osk .okk.on { color:#fff; }   /* plein écran du jeu : seule l'image reste */
   #g-mirror { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; background:#000; }
   #g-volw { display:inline-flex; align-items:center; gap:8px; }
   #g-volw[hidden], #g-quick[hidden], #g-ctl[hidden], #gquick[hidden] { display:none; }
@@ -1212,7 +1224,7 @@
   <div class="row" style="margin-top:6px;justify-content:flex-start"><button id="s-log">Ouvrir le journal d'intégration</button></div>
   <label style="display:flex;align-items:center;gap:8px;color:#fff;font-size:14px;margin-top:14px"><input type="checkbox" id="s-hide" style="width:auto"> Sinon, masquer Emuglob pendant le jeu (Ctrl+Maj+E pour le rouvrir)</label>
   <label style="display:flex;align-items:center;gap:8px;color:#fff;font-size:14px;margin-top:10px"><input type="checkbox" id="s-saves" style="width:auto"> Partager les sauvegardes entre émulateurs (+ copie de secours dans Emuglob)</label>
-  <label>Manette : A jouer · X options · Y favori · B retour · Start plein écran · LB/RB rien</label>
+  <label>Manette : A jouer · X options · Y favori · B retour · LB/RB console · LT/RT onglets · L3/R3 recherche · Start plein écran · Select+Start barre en jeu</label>
   </div>
   <div data-sec="app">
   <label>Fond d'écran</label>
@@ -1312,6 +1324,7 @@
 
 <dialog id="dlg-menu"><div id="m-list"></div></dialog>
 <div id="toast"></div>
+<div id="osk" popover="manual"></div>
 
 <script>
 const SYSTEMS = {
@@ -3920,6 +3933,7 @@ function enterGame(g) {
   $('#g-state').textContent = 'Lancement…';
   $('#g-wait').textContent = `Lancement de ${g.title}…`;
   $('#game').hidden = false;
+  api.padWin('bg-on');   // la manette reste lue même quand l'émulateur recouvre Emuglob (barre en jeu)
 }
 function stopMirror() {
   const v = $('#g-mirror');
@@ -3940,6 +3954,8 @@ function leaveGame() {
   parked = false; $('#g-resume').hidden = true;
   $('#game').hidden = true; $('#gquick').hidden = true; $('#g-volw').hidden = true; $('#g-quick').hidden = true; $('#g-ctl').hidden = true; $('#g-back').hidden = true; $('#g-ds').hidden = true;
   api.gameDsKey(0);
+  api.padWin('bg-off');
+  if (padBar) padBarClose(false);
   if ($('#dlg-ctl').open) $('#dlg-ctl').close();
   if (mode === 'game') mode = 'home';
 }
@@ -4088,7 +4104,7 @@ async function gameTools() {
 }
 $('#g-vol').oninput = (e) => { $('#g-voln').textContent = e.target.value + ' %'; clearTimeout(gameTools.t); gameTools.t = setTimeout(async () => showVol(await api.gameVol(+e.target.value, false)), 60); };
 $('#g-mute').onclick = async () => showVol(await api.gameVol(undefined, !$('#g-mute').classList.contains('off')));
-$('#g-quick').onclick = () => { $('#gquick').hidden = !$('#gquick').hidden; api.gameFocus(); };
+$('#g-quick').onclick = () => { $('#gquick').hidden = !$('#gquick').hidden; if (!padBar) api.gameFocus(); };
 $('#g-ctl').onclick = () => { const emu = playing && emuOf(playing); if (ctlEmu(emu)) openControls(emu, true); };
 new ResizeObserver(() => { if (mode === 'game') api.gameMove(gameRect()); }).observe($('#gview'));
 
@@ -4133,11 +4149,12 @@ api.onGameExit(({ id, seconds, short, saved }) => {
 /* ---------- recherche (barre du haut) : bibliothèque puis tout le catalogue RetroAchievements ---------- */
 let qList = [], qSel = 0, raCat = null, raCatLoad = null;
 const qNorm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+let raCatFail = 0;
 function loadCatalog() {
-  if (raCat || raCatLoad || !raOn()) return;
+  if (raCat || raCatLoad || !raOn() || Date.now() - raCatFail < 30000) return;   // échec récent : pas de nouvel essai (sinon boucle échec → affichage → essai)
   raCatLoad = api.raCatalog().then((r) => {
     if (r && r.ok) raCat = r.games.map(([id, title, cons, icon, ach, pts]) => ({ id, title, cons, icon, ach, pts, n: ' ' + qNorm(title) + ' ', hack: /^~|\[subset/i.test(title) }));
-    else raCatLoad = null;   // réessaie au prochain focus
+    else { raCatLoad = null; raCatFail = Date.now(); }   // réessaie plus tard
     if (raCat || !r || !r.ok) { if (document.activeElement === $('#q')) renderSearch(); }
   }).catch(() => { raCatLoad = null; });
 }
@@ -4459,7 +4476,183 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ---------- manette ---------- */
-const prev = {}; let lastMove = 0;
+// Accueil, bibliothèque, Paramètres (liste), fiche : navigation dédiée. Partout ailleurs (pop-ups, Succès, Amis, Profil,
+// barre en jeu, réglages internes) : navigation générique dans l'élément actif. Croix = choisir, A = valider, B = fermer.
+const prev = {}; let lastMove = 0, padBar = false, padCombo = false;
+const PAD_FOC = 'button, input:not([type=hidden]), select, textarea, a[href], [tabindex]';
+function padVisible(el) {
+  if (el.disabled || el.closest('[hidden], [inert]')) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+}
+// tout ce qui se clique : éléments focalisables + éléments au curseur « main » (cartes d'amis, succès, onglets…), le plus intérieur gagne
+function padItems(root) {
+  const set = new Set(root.querySelectorAll(PAD_FOC));
+  for (const el of root.querySelectorAll('div, span, li, img, label, section, article, tr, h3, h4, b')) {
+    if (set.has(el) || getComputedStyle(el).cursor !== 'pointer') continue;
+    const p = el.parentElement;
+    if (p && p !== root && getComputedStyle(p).cursor === 'pointer') continue;
+    set.add(el);
+  }
+  const all = [...set].filter(padVisible);
+  return all.filter((el) => !all.some((o) => o !== el && el.contains(o)));
+}
+function padFocus(el) {
+  if (!el) return;
+  if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+const padInView = (el, box) => { const r = el.getBoundingClientRect(), b = box ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight }; return r.bottom > b.top && r.top < b.bottom; };
+// déplacement spatial vers l'élément le plus proche dans la direction ; false = rien dans cette direction
+function padMove(items, dx, dy, box) {
+  const c0 = document.activeElement;
+  if (!items.includes(c0)) { const f = items.find((el) => padInView(el, box)) || items[0]; padFocus(f); return !!f; }
+  const r = c0.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let best = null, bd = Infinity;
+  for (const c of items) {
+    if (c === c0) continue;
+    const b = c.getBoundingClientRect(), ox = b.left + b.width / 2 - cx, oy = b.top + b.height / 2 - cy;
+    if (dx && (Math.sign(ox) !== dx || Math.abs(ox) < 3)) continue;
+    if (dy && (Math.sign(oy) !== dy || Math.abs(oy) < 3)) continue;
+    const gap = dx ? Math.max(0, b.top - r.bottom, r.top - b.bottom) : Math.max(0, b.left - r.right, r.left - b.right);   // décalage hors de la ligne / colonne
+    const d = (dx ? Math.abs(ox) : Math.abs(oy)) + gap * 4 + (dx ? Math.abs(oy) : Math.abs(ox)) * 0.2;
+    if (d < bd) { bd = d; best = c; }
+  }
+  if (!best) return false;
+  // long texte sans rien de cliquable : on fait défiler avant de sauter à l'élément suivant
+  if (box && dy && !padInView(best, box)) {
+    const b = best.getBoundingClientRect(), bb = box.getBoundingClientRect(), dist = dy > 0 ? b.top - bb.bottom : bb.top - b.bottom;
+    if (dist > 40) { box.scrollBy(0, dy * Math.min(dist + 40, 220)); return true; }
+  }
+  padFocus(best);
+  return true;
+}
+const TEXTY = /^(text|search|password|email|url|number|)$/;
+const isTexty = (el) => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && TEXTY.test(el.type)));
+const fire = (el) => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+// gauche / droite sur une liste déroulante ou un curseur : change la valeur au lieu de bouger
+function padAdjust(el, dx, wrap) {
+  if (el.tagName === 'SELECT' && el.options.length) {
+    let i = el.selectedIndex + dx;
+    if (wrap) i = (i + el.options.length) % el.options.length;
+    if (i < 0 || i >= el.options.length) return true;
+    el.selectedIndex = i; fire(el); return true;
+  }
+  if (el.tagName === 'INPUT' && el.type === 'range') {
+    const mn = +el.min || 0, mx = el.max === '' ? 100 : +el.max, st = Math.max(+el.step || 1, (mx - mn) / 20);
+    el.value = Math.max(mn, Math.min(mx, +el.value + dx * st)); fire(el); return true;
+  }
+  return false;
+}
+function padActivate(el) {
+  if (!el || el === document.body) return;
+  if (isTexty(el)) return oskOpen(el);
+  if (padAdjust(el, 1, true)) return;
+  el.click();
+}
+function padGeneric(root, step, dx, dy, a, box) {
+  if (step) {
+    const el = document.activeElement;
+    if (dx && root.contains(el) && (el.tagName === 'SELECT' || el.type === 'range')) padAdjust(el, dx);
+    else if (!padMove(padItems(root), dx, dy, box) && dy && box) box.scrollBy(0, dy * 160);
+  }
+  if (a) { const el = document.activeElement; if (el !== root && root.contains(el)) padActivate(el); }
+}
+const topDialog = () => [...document.querySelectorAll('dialog[open]')].pop();
+// gâchettes LT / RT : onglet précédent / suivant de la barre du haut
+const TOP_TABS = [() => closeOv(), () => openFriends(), () => openSettingsPanel(), () => openTrophies()];
+function topTab(d) {
+  const i = mode === 'friends' || mode === 'profile' ? 1 : mode === 'settings' ? 2 : mode === 'trophies' ? 3 : 0;
+  TOP_TABS[(i + d + 4) % 4]();
+}
+function padSearch() { const q = $('#q'); if (isWii()) document.body.classList.add('wsrch'); q.focus(); oskOpen(q); }
+
+/* clavier à l'écran : navigation interne (le champ garde le focus, les résultats de recherche restent visibles) */
+const OSK_ROWS = () => [
+  [...'1234567890-'],
+  [...(LANG === 'fr' ? 'azertyuiop_' : 'qwertyuiop_')],
+  [...(LANG === 'fr' ? "qsdfghjklm'" : "asdfghjkl'@")],
+  [...(LANG === 'fr' ? 'wxcvbn.,:\\/' : 'zxcvbnm.:\\/')],
+  ['⇧', ' ', '⌫', 'OK'],
+];
+let osk = null;   // { el, r, c, up }
+function oskDraw() {
+  const box = $('#osk'), rows = OSK_ROWS();
+  box.innerHTML = rows.map((row, r) => '<div class="okr">' + row.map((k, c) => {
+    const lab = k === ' ' ? T('Espace') : k === '⇧' ? '⇧' : k.length === 1 && osk.up ? k.toUpperCase() : k;
+    return `<span class="okk${k === ' ' ? ' sp' : ''}${k.length > 1 || k === '⇧' || k === '⌫' ? ' fn' : ''}${r === osk.r && c === osk.c ? ' on' : ''}${k === '⇧' && osk.up ? ' lock' : ''}" data-r="${r}" data-c="${c}">${esc(lab)}</span>`;
+  }).join('') + '</div>').join('') + `<div class="okh">${T('A taper · X effacer · Y espace · Start valider · B fermer')}</div>`;
+}
+function oskOpen(el) {
+  const box = $('#osk');
+  osk = { el, r: 1, c: 0, up: false };
+  const host = el.closest('dialog') || document.body;
+  if (box.parentElement !== host) host.appendChild(box);
+  el.focus();
+  oskDraw();
+  try { box.showPopover(); } catch { box.hidden = false; }
+  box.classList.add('open');
+}
+function oskClose() {
+  const box = $('#osk');
+  box.classList.remove('open');
+  try { box.hidePopover(); } catch { /* déjà fermé */ }
+  osk = null;
+}
+function oskType(k) {
+  const el = osk.el;
+  if (k === 'OK') return oskOk();
+  if (k === '⇧') { osk.up = !osk.up; return oskDraw(); }
+  const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? s, num = el.type === 'number' || el.type === 'email';
+  if (k === '⌫') {
+    if (num) el.value = el.value.slice(0, -1);
+    else if (s !== e) el.setRangeText('', s, e, 'end');
+    else if (s > 0) el.setRangeText('', s - 1, s, 'end');
+  } else {
+    const ch = osk.up ? k.toUpperCase() : k;
+    if (num) el.value += ch; else el.setRangeText(ch, s, e, 'end');
+  }
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function oskOk() {
+  const el = osk.el;
+  oskClose();
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  if (el.id !== 'q') el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+}
+function oskPad(step, dx, dy, a, b, x, y, st) {
+  const rows = OSK_ROWS();
+  if (step) {
+    if (dy) { const w = rows[osk.r].length; osk.r = (osk.r + dy + rows.length) % rows.length; osk.c = Math.min(rows[osk.r].length - 1, Math.round(osk.c * (rows[osk.r].length - 1) / Math.max(1, w - 1))); }
+    if (dx) osk.c = (osk.c + dx + rows[osk.r].length) % rows[osk.r].length;
+    oskDraw();
+  }
+  if (a) oskType(rows[osk.r][osk.c]);
+  else if (x) oskType('⌫');
+  else if (y) oskType(' ');
+  else if (st) oskOk();
+  else if (b) { const el = osk.el; oskClose(); if (el.id === 'q') { el.value = ''; $('#q-res').hidden = true; el.blur(); } }
+}
+$('#osk').onmousedown = (e) => e.preventDefault();   // à la souris aussi, sans voler le focus du champ
+$('#osk').onclick = (e) => { const k = e.target.closest('.okk'); if (!k || !osk) return; osk.r = +k.dataset.r; osk.c = +k.dataset.c; oskType(OSK_ROWS()[osk.r][osk.c]); if (osk) oskDraw(); };
+const keyTo = (el, key) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+/* barre Emuglob en jeu : Select + Start (ou bouton Home) l'ouvre et la referme */
+function padBarOpen() {
+  if (immersive) setImmersive(false);
+  padBar = true; document.body.classList.add('padbar', 'padnav');
+  api.padWin('focus');   // Emuglob au premier plan : la plupart des émulateurs ignorent alors la manette
+  const items = padItems($('#game'));
+  padFocus(items.find((el) => el.id === 'g-back') || items[0]);
+}
+function padBarClose(refocus) {
+  padBar = false; document.body.classList.remove('padbar');
+  if (document.activeElement && $('#game').contains(document.activeElement)) document.activeElement.blur();
+  if (refocus && mode === 'game') api.gameFocus();
+}
+document.addEventListener('mousemove', (e) => { if (e.movementX || e.movementY) document.body.classList.remove('padnav'); });
+
 function pad() {
   const gp = [...(navigator.getGamepads() || [])].find(Boolean);
   if (gp && capturing) { gp.buttons.forEach((x, i) => { prev[i] = x.pressed; }); }
@@ -4469,21 +4662,43 @@ function pad() {
     const t = performance.now(), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     const dx = pr(15) || ax > 0.6 ? 1 : pr(14) || ax < -0.6 ? -1 : 0;
     const dy = pr(13) || ay > 0.6 ? 1 : pr(12) || ay < -0.6 ? -1 : 0;
-    const a = edge(0), b = edge(1), x = edge(2), y = edge(3), st = edge(9), lb = edge(4), rb = edge(5), back = edge(8);
-    const dlg = document.querySelector('dialog[open]');
+    const a = edge(0), b = edge(1), x = edge(2), y = edge(3), st = edge(9), lb = edge(4), rb = edge(5), back = edge(8), lt = edge(6), rt = edge(7), l3 = edge(10), r3 = edge(11), home = edge(16);
+    const both = !!(pr(8) && pr(9)), combo = home || (both && !padCombo); padCombo = both;
+    if (a || b || x || y || st || lb || rb || back || lt || rt || l3 || r3 || dx || dy) document.body.classList.add('padnav');
+    const dlg = topDialog(), hadOsk = !!osk;
     const step = (dx || dy) && t - lastMove > 170;
-    if (dlg) { if (b && !(tutoLock && dlg.id === 'dlg-tuto')) dlg.close(); }
-    else if (mode === 'home') {
-      if (dx && t - lastMove > 140) { lastMove = t; flowMove(dx); }
-      else if (dy && t - lastMove > (homeLayout() === 'grid' || isWii() ? 170 : 260)) { lastMove = t; homeVert(dy); }
-      if (lb) flowCons(-1);
-      if (rb) flowCons(1);
-      if (a) homeA();
-      if (x) openMenu();
-      if (y) toggleFav();
-      if (back) openTrophies();
+    let homeNav = false;
+    if (padBar && (mode !== 'game' || immersive)) padBarClose(false);
+    if (osk && (!osk.el.isConnected || (dlg && !dlg.contains(osk.el)))) oskClose();
+    if (parked && combo && !dlg && !osk) resumeGame();
+    else if (osk) oskPad(step, dx, dy, a, b, x, y, st);
+    else if (dlg) {
+      if (b) { if (!(tutoLock && dlg.id === 'dlg-tuto')) dlg.close(); }
+      else padGeneric(dlg, step, dx, dy, a, null);
+    } else if (mode === 'game') {
+      if (combo) { if (padBar) padBarClose(true); else padBarOpen(); }
+      else if (padBar) { if (b) padBarClose(true); else padGeneric($('#game'), step, dx, dy, a, null); }
+    } else if (document.activeElement === $('#q')) {   // résultats de la recherche (clavier à l'écran fermé)
+      const q = $('#q');
+      if (step && dy) keyTo(q, dy > 0 ? 'ArrowDown' : 'ArrowUp');
+      if (a) keyTo(q, 'Enter');
+      else if (x || y) oskOpen(q);
+      else if (b) keyTo(q, 'Escape');
+    } else if (mode === 'home') {
+      homeNav = true;
+      {
+        if (dx && t - lastMove > 140) { lastMove = t; flowMove(dx); }
+        else if (dy && t - lastMove > (homeLayout() === 'grid' || isWii() ? 170 : 260)) { lastMove = t; homeVert(dy); }
+        if (lb) flowCons(-1);
+        if (rb) flowCons(1);
+        if (a) homeA();
+        if (x) openMenu();
+        if (y) toggleFav();
+        if (back && !both) openTrophies();
+        if (l3 || r3) padSearch();
+      }
     } else if (mode === 'library' || mode === 'settings') {
-      if (step) { lastMove = t; moveFocus(navSel(), dx, dy); }
+      if (step) moveFocus(navSel(), dx, dy);
       if (a && document.activeElement.matches(navSel())) document.activeElement.click();
       if (b) closeOv();
     } else if (mode === 'sheet') {
@@ -4492,10 +4707,16 @@ function pad() {
       if (y && sheetGame && !sheetGame.virtual) { toggleFav(sheetGame); renderSheet(); }
       if (b) closeSheet();
     } else if (mode === 'trophies' || mode === 'friends' || mode === 'profile') {
-      if (dy) $(mode === 'friends' ? '#fr-body' : mode === 'profile' ? '#pro-body' : '#tro-body').scrollBy(0, dy * 40);
+      const ov = $(mode === 'friends' ? '#ov-fr' : mode === 'profile' ? '#ov-pro' : '#ov-tro');
+      padGeneric(ov, step, dx, dy, a, ov.querySelector('.ovb'));
       if (b) closeOv();
     }
-    if (st && mode !== 'game') setFullscreen();
+    if (step && !homeNav) lastMove = t;
+    if (!dlg && !hadOsk && mode !== 'game') {
+      if (lt) topTab(-1);
+      else if (rt) topTab(1);
+      if (st && !both && document.activeElement !== $('#q')) setFullscreen();
+    }
   }
   requestAnimationFrame(pad);
 }
