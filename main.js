@@ -429,10 +429,11 @@ class Helper {
       }
     });
     this.proc.stderr.on('data', (d) => embedLog('module! ' + d.toString().trim()));
+    this.proc.stdin.on('error', (e) => { this.alive = false; embedLog('module stdin : ' + e.message); });   // tube fermé (module arrêté) : sans ça, EPIPE = erreur non gérée dans Emuglob
     this.proc.on('exit', () => { this.alive = false; });
     this.proc.on('error', (e) => { this.alive = false; embedLog('module erreur : ' + e.message); });
   }
-  send(line) { embedLog('->module ' + line); if (this.alive) this.proc.stdin.write(line + '\n'); }
+  send(line) { embedLog('->module ' + line); if (this.alive && this.proc.stdin.writable) this.proc.stdin.write(line + '\n'); }
   on(f) { this.listeners.add(f); return () => this.listeners.delete(f); }
 }
 
@@ -891,6 +892,12 @@ ipcMain.handle('game:vol', (_e, { level, mute }) => new Promise((resolve) => {
 }));
 ipcMain.handle('quick:get', (_e, exe) => { try { return emucfg.quick(exe); } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('quick:save', (_e, { exe, values }) => { try { return { ok: true, n: emucfg.quickSave(exe, values) }; } catch (e) { return { ok: false, error: e.message }; } });
+// manette en jeu : la page continue de lire la manette même cachée par l'émulateur ('bg' on/off) ; 'focus' = Emuglob reprend le premier plan (barre en jeu)
+ipcMain.handle('win:pad', (_e, a) => {
+  if (!win || win.isDestroyed()) return;
+  if (a === 'focus') { win.focus(); win.webContents.focus(); return; }
+  win.webContents.setBackgroundThrottling(a !== 'bg-on');
+});
 ipcMain.handle('game:focus', () => { if (helperObj && current && current.embedded) helperObj.send('focus'); });
 // cache / remontre la fenêtre de l'émulateur, le temps d'un panneau d'Emuglob par-dessus le jeu (contrôles)
 ipcMain.handle('game:park', (_e, on) => {
