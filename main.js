@@ -621,16 +621,26 @@ function miiDatabase(name) {
   seal(0, cfra); db.write('CFRA', cfra, 'latin1'); seal(cfra, 0x1CA0);
   return db;
 }
+// dossier nand d'Azahar : celui de « Stockage personnalisé » s'il est activé, sinon user\nand (portable) ou %APPDATA%\Azahar\nand
+function azaharNand(qtIni) {
+  const def = path.join(path.dirname(path.dirname(qtIni)), 'nand');
+  let txt = ''; try { txt = fs.readFileSync(qtIni, 'utf-8'); } catch { return def; }
+  const val = (k) => { const m = new RegExp('^' + k + '=(.*)$', 'm').exec(txt); return m ? m[1].trim().replace(/^"(.*)"$/, '$1').replace(/\\\\/g, '\\') : ''; };
+  return val('use_custom_storage') === 'true' && val('nand_directory') ? path.normalize(val('nand_directory')) : def;
+}
 function azaharMii(exe) {
   const AZ = emucfg.adapters.AZ;
   if (!AZ.match(exe)) return;
-  const dir = path.join(path.dirname(path.dirname(AZ.file(exe))), 'nand', 'data', '0'.repeat(32), 'extdata', '00048000', 'F000000B', 'user');
-  if (!fs.existsSync(dir)) return;   // Azahar jamais lancé : il crée ce dossier à son premier démarrage, la base est ajoutée au lancement suivant
+  const base = path.join(azaharNand(AZ.file(exe)), 'data', '0'.repeat(32), 'extdata', '00048000', 'F000000B'), dir = path.join(base, 'user');
   const f = path.join(dir, 'CFL_DB.dat');
   if (fs.existsSync(f)) return;      // déjà des Mii (vraie 3DS copiée, ou ajoutée avant) : on n'y touche pas
+  // Azahar jamais lancé : on crée le dossier partagé comme il le ferait lui-même (métadonnées vides, 42 pièces de jeu)
+  fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(path.join(base, 'metadata'))) fs.writeFileSync(path.join(base, 'metadata'), Buffer.alloc(16));
+  if (!fs.existsSync(path.join(dir, 'gamecoin.dat'))) fs.writeFileSync(path.join(dir, 'gamecoin.dat'), Buffer.from([0, 0x4f, 0, 0, 0x2a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xde, 0x07, 0x0c, 0x1d]));
   let user = ''; try { user = (readCfg().ra || {}).user || ''; } catch { /* config illisible */ }
   fs.writeFileSync(f, miiDatabase(user || 'Mii'));
-  embedLog('Azahar : Mii par défaut ajouté (CFL_DB.dat)');
+  embedLog('Azahar : Mii par défaut ajouté (' + f + ')');
 }
 ipcMain.handle('emulang:apply', (_e, exes) => {
   const out = [];
