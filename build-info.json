@@ -1,12 +1,12 @@
 {
- "built": "2026-12-06T02:07:39Z",
+ "built": "2026-12-06T02:40:54Z",
  "sha256": {
-  "discid.js": "37b15087b2beab34459e948a82416822c0acd6b2f109b8dcee6783cec65a5d72",
+  "discid.js": "65cca6260dcb4b0fa0f1575f6fd739a3b5c261cca3bd96bbae9a92c561250b7f",
   "discord.js": "2f4c2026480238e527b72fffbfe07f3cb8abc7a3e7acc299944e478f24505d5a",
   "emucfg.js": "3c3d152658f130bd4fe7f96bfc8690702f2bea5c16a072c0eef14bdb0566b9d2",
   "emulang.js": "a2861937428ed6283e062c9d40dbe5d4291c3c9b4ddbf1eb09b8e2620c6cd022",
   "i18n.js": "663507a353baeca40d1df7e84cff64ab79beee7d250149bc329d5336f086c591",
-  "index.html": "c6c6cb9e2a4386f83fea0143ee4707e6cf794d016906b96e2efe92f42568b414",
+  "index.html": "7dbac5ebef058cda6e24b3ad6c21db5e3abf8f49508cf0234b7e56ed7f22c64f",
   "main.js": "e5bb2971e24fa4cf4e5b4b2aaa93d41fc2a004605d87ae82a814dde7237ea0df",
   "package.json": "40e6ca6ea5eb490e50a45709efa222e8e93bc1583f60b0065580bf969914bb97",
   "preload.js": "34588701852751599b5aed3a975b9d34f8edc8eb3161138ac11cbbe0ad0e8a59",

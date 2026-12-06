@@ -91,6 +91,12 @@ function identify(file) {
   try {
     const head = readAt(fd, 0, 0x40);
     if (ext === '.nds' || ext === '.dsi') return { platform: head[0x12] === 3 ? 'dsi' : 'nds', id: head.toString('latin1', 0x0c, 0x10).replace(/[^A-Za-z0-9]/g, '') };   // 0x12 = 3 : jeu DSi uniquement
+    if (ext === '.wad') {   // WiiWare / Console virtuelle : identifiant = fin du Title ID, dans le TMD (sections alignées sur 0x40)
+      const al = (n) => (n + 0x3f) & ~0x3f, H = head.readUInt32BE(0);
+      const tmd = al(H) + al(head.readUInt32BE(8)) + al(head.readUInt32BE(16));
+      const id = readAt(fd, tmd + 0x190, 4).toString('latin1').replace(/[^A-Za-z0-9]/g, '');
+      return { platform: 'wii', id: id.length === 4 ? id : '' };
+    }
     if (isWii(head, 0)) return { platform: 'wii', id: gameId(head, 0) };
     if (isGc(head, 0)) return { platform: 'gc', id: gameId(head, 0) };
     if (head.toString('latin1', 0, 4) === 'WBFS') {   // WBFS : copie de l'en-tête du disque au 2e secteur

@@ -1354,7 +1354,7 @@ function pickCore(g, inst) {
 }
 const EXT = {'.md':1,'.gen':1,'.smd':1,'.z64':2,'.n64':2,'.v64':2,'.sfc':3,'.smc':3,'.gb':4,'.gba':5,'.gbc':6,'.nes':7,'.pce':8,'.sms':11,
   '.cue':12,'.chd':12,'.pbp':12,'.gg':15,'.lnx':13,'.ngp':14,'.ngc':14,'.nds':18,'.min':24,'.a26':25};
-const EXT_EMU = { '.nsp':'switch', '.xci':'switch', '.nsz':'switch', '.xcz':'switch', '.wbfs':'dolphin', '.rvz':'dolphin', '.wia':'dolphin', '.gcz':'dolphin', '.gcm':'dolphin', '.iso':'dolphin', '.cso':'ppsspp', '.3ds':'azahar', '.cci':'azahar', '.cxi':'azahar', '.3dsx':'azahar', '.cia':'azahar', '.wux':'cemu', '.wud':'cemu', '.wua':'cemu', '.wuhb':'cemu', '.rpx':'cemu' };
+const EXT_EMU = { '.nsp':'switch', '.xci':'switch', '.nsz':'switch', '.xcz':'switch', '.wbfs':'dolphin', '.rvz':'dolphin', '.wad':'dolphin', '.wia':'dolphin', '.gcz':'dolphin', '.gcm':'dolphin', '.iso':'dolphin', '.cso':'ppsspp', '.3ds':'azahar', '.cci':'azahar', '.cxi':'azahar', '.3dsx':'azahar', '.cia':'azahar', '.wux':'cemu', '.wud':'cemu', '.wua':'cemu', '.wuhb':'cemu', '.rpx':'cemu' };
 const DEFAULT_EMUS = [
   { id:'ralibretro', name:'RALibretro', kind:'libretro', exe:'', args:'', builtin:true },
   { id:'lichii', name:'Lichii (Switch 2)', lab:'Nintendo Switch 2', kind:'standalone', exe:'', args:'-f -g "{game}"', builtin:true },
@@ -3579,7 +3579,7 @@ async function openFriends() {
 }
 
 /* ---------- identification des disques (Wii, GameCube, PS1, PS2, PSP, DS) ---------- */
-const DISC_EXT = new Set(['.iso', '.wbfs', '.rvz', '.wia', '.gcz', '.gcm', '.cso', '.cue', '.bin', '.img', '.nds', '.cdi']);
+const DISC_EXT = new Set(['.iso', '.wad', '.wbfs', '.rvz', '.wia', '.gcz', '.gcm', '.cso', '.cue', '.bin', '.img', '.nds', '.cdi']);
 const DISC_EMU = { wii:'dolphin', gc:'dolphin', ps2:'pcsx2', psp:'ppsspp' };
 // disques et cartes reconnus par leur contenu, lancés par RALibretro (id de console RetroAchievements)
 const DISC_RA = { segacd:9, saturn:39, dc:40, '3do':43, pcfx:49, neocd:56, pcecd:76, dsi:78 };
