@@ -569,7 +569,7 @@
   body.light #osk { background:#fff; color:#1f2433; border-color:#e3e6ee; } body.light #osk .okk { background:rgba(0,0,0,.06); } body.light #osk .okk.on { color:#fff; }   /* plein écran du jeu : seule l'image reste */
   #g-mirror { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; background:#000; }
   #g-volw { display:inline-flex; align-items:center; gap:8px; }
-  #g-volw[hidden], #g-quick[hidden], #g-ctl[hidden], #gquick[hidden] { display:none; }
+  #g-volw[hidden], #g-ach[hidden], #g-quick[hidden], #g-ctl[hidden], #gquick[hidden] { display:none; }
   #g-vol { width:110px; accent-color:#8f7bff; }
   #g-voln { min-width:34px; font-weight:500; color:var(--muted); font-size:13px; }
   #g-mute.off { color:#ff8a8a; border-color:#6a3550; }
@@ -1057,7 +1057,7 @@
 
 <div id="game" hidden>
   <div id="gbar"><b id="g-title" translate="no"></b><span id="g-state"></span><span class="sp"></span>
-    <span id="g-volw" hidden><button id="g-mute" title="Couper / remettre le son"><i data-ic="volume"></i></button><input id="g-vol" type="range" min="0" max="100" step="1" value="100" title="Volume de l'émulateur"><b id="g-voln">–</b></span>
+    <button id="g-ach" hidden title="Succès débloqués et manquants du jeu"><i data-ic="trophy"></i> Succès</button><span id="g-volw" hidden><button id="g-mute" title="Couper / remettre le son"><i data-ic="volume"></i></button><input id="g-vol" type="range" min="0" max="100" step="1" value="100" title="Volume de l'émulateur"><b id="g-voln">–</b></span>
     <button id="g-ctl" hidden title="Changer les touches de l'émulateur sans quitter le jeu"><i data-ic="gamepad"></i> Contrôles</button><button id="g-ds" hidden title="Changer la disposition des écrans : l'un sur l'autre ou côte à côte"><i data-ic="screens"></i> Écrans</button><button id="g-quick" hidden><i data-ic="gear"></i> Réglages</button>
     <button id="g-back" hidden title="Revenir à la bibliothèque sans fermer le jeu"><i data-ic="home"></i> Retour à Emuglob</button><button id="g-full" title="Seulement l'image du jeu. F11 pour revenir"><i data-ic="expand"></i> Plein écran</button><button id="g-stop"><i data-ic="close"></i> Fermer le jeu</button></div>
   <div id="gquick" hidden><div id="gq-list"></div><div id="gq-note"></div></div>
@@ -2903,18 +2903,20 @@ $('#sh-body').onclick = (e) => {
   else if (b.dataset.sh === 'fav') { toggleFav(g); renderSheet(); }
   else if (b.dataset.sh === 'menu') openMenu(g);
 };
-function openSheetAch(id) {
+function openSheetAch(id, g = sheetGame) {
   {
-    const p = prog[sheetGame.raId] && prog[sheetGame.raId].data, a = p && p.Achievements && p.Achievements[id];
+    const p = g && prog[g.raId] && prog[g.raId].data, a = p && p.Achievements && p.Achievements[id];
     if (!a) return;
     const d = a.DateEarnedHardcore || a.DateEarned;
-    return openAch({ ...a, AchievementID: a.ID, GameID: sheetGame.raId, GameTitle: p.Title, ConsoleName: p.ConsoleName, Type: a.type || a.Type,
+    return openAch({ ...a, AchievementID: a.ID, GameID: g.raId, GameTitle: p.Title, ConsoleName: p.ConsoleName, Type: a.type || a.Type,
       HardcoreMode: !!a.DateEarnedHardcore, at: d ? d.replace(' ', 'T') + 'Z' : '', me: true, locked: !d, fromSheet: true });
   }
 }
 // liste complète des succès (bouton « Liste des succès » de la fiche)
-function openAchList() {
-  const g = sheetGame, s = stats(g), p = g && prog[g.raId] && prog[g.raId].data;
+let achG = null;   // jeu de la liste ouverte (fiche ou jeu en cours)
+function openAchList(g = sheetGame) {
+  achG = g;
+  const s = stats(g), p = g && prog[g.raId] && prog[g.raId].data;
   if (!s || !p) return;
   $('#al-title').textContent = p.Title || g.title;
   $('#al-sub').textContent = `${s.got.length} / ${s.total} succès · ${s.pts} pts`;
@@ -2922,10 +2924,10 @@ function openAchList() {
   const d = $('#dlg-achl'); if (!d.open) { d.showModal(); }
 }
 $('#al-body').onclick = (e) => {
-  const af = e.target.closest('[data-achf]'); if (af) { achFilter = af.dataset.achf; return openAchList(); }
-  const sa = e.target.closest('[data-shach]'); if (sa) openSheetAch(sa.dataset.shach);
+  const af = e.target.closest('[data-achf]'); if (af) { achFilter = af.dataset.achf; return openAchList(achG); }
+  const sa = e.target.closest('[data-shach]'); if (sa) openSheetAch(sa.dataset.shach, achG);
 };
-$('#al-body').onkeydown = (e) => { const r = e.target.closest('[data-shach]'); if (r && e.key === 'Enter') { e.preventDefault(); openSheetAch(r.dataset.shach); } };
+$('#al-body').onkeydown = (e) => { const r = e.target.closest('[data-shach]'); if (r && e.key === 'Enter') { e.preventDefault(); openSheetAch(r.dataset.shach, achG); } };
 $('#al-close').onclick = () => $('#dlg-achl').close();
 
 /* ---------- trophées = succès RetroAchievements ---------- */
@@ -4039,7 +4041,7 @@ function leaveGame() {
   stopMirror();
   setImmersive(false);
   parked = false; $('#g-resume').hidden = true;
-  $('#game').hidden = true; $('#gquick').hidden = true; $('#g-volw').hidden = true; $('#g-quick').hidden = true; $('#g-ctl').hidden = true; $('#g-back').hidden = true; $('#g-ds').hidden = true;
+  $('#game').hidden = true; $('#gquick').hidden = true; $('#g-volw').hidden = true; $('#g-quick').hidden = true; $('#g-ctl').hidden = true; $('#g-back').hidden = true; $('#g-ds').hidden = true; $('#g-ach').hidden = true;
   api.gameDsKey(0);
   api.padWin('bg-off');
   if (padBar) padBarClose(false);
@@ -4172,6 +4174,7 @@ const showVol = (r) => {
 async function gameTools() {
   const emu = playing && emuOf(playing);
   $('#g-volw').hidden = false;
+  $('#g-ach').hidden = !(playing && playing.raId > 0 && raOn());
   showVol(await api.gameVol());
   setTimeout(async () => { if (mode === 'game') showVol(await api.gameVol()); }, 4000);   // le son démarre souvent après la fenêtre
   $('#g-ctl').hidden = !ctlEmu(emu);
@@ -4192,6 +4195,23 @@ async function gameTools() {
 $('#g-vol').oninput = (e) => { $('#g-voln').textContent = e.target.value + ' %'; clearTimeout(gameTools.t); gameTools.t = setTimeout(async () => showVol(await api.gameVol(+e.target.value, false)), 60); };
 $('#g-mute').onclick = async () => showVol(await api.gameVol(undefined, !$('#g-mute').classList.contains('off')));
 $('#g-quick').onclick = () => { $('#gquick').hidden = !$('#gquick').hidden; if (!padBar) api.gameFocus(); };
+/* bouton Succès en jeu : liste à jour (débloqués / manquants) ; l'émulateur est caché le temps de la liste */
+let gAchBusy = false;
+$('#g-ach').onclick = async () => {
+  const g = playing;
+  if (!g || !(g.raId > 0) || gAchBusy || parked) return;
+  gAchBusy = true; $('#g-ach').disabled = true;
+  try {
+    await loadProg(g, true);   // succès débloqués il y a quelques secondes inclus
+    if (!stats(g)) return toast('Succès indisponibles pour le moment.');
+    if (mode !== 'game' || playing !== g) return;
+    setImmersive(false);
+    if (!(await api.gamePark(true))) return toast("Impossible de cacher l'émulateur : il n'est pas intégré à Emuglob.");
+    const d = $('#dlg-achl');
+    d.addEventListener('close', () => { if (mode === 'game' && playing === g && !parked) { api.gamePark(false); api.gameFocus(); } }, { once: true });
+    openAchList(g);
+  } finally { gAchBusy = false; $('#g-ach').disabled = false; }
+};
 $('#g-ctl').onclick = () => { const emu = playing && emuOf(playing); if (ctlEmu(emu)) openControls(emu, true); };
 new ResizeObserver(() => { if (mode === 'game') api.gameMove(gameRect()); }).observe($('#gview'));
 
