@@ -107,6 +107,7 @@
     'Sans succès RetroAchievements : Azahar (3DS), Cemu (Wii U), Eden (Switch) et Lichii (Switch 2). Ces consoles ne sont pas prises en charge par RetroAchievements.': "No RetroAchievements: Azahar (3DS), Cemu (Wii U), Eden (Switch) and Lichii (Switch 2). RetroAchievements doesn't support these consoles.",
     'Émulateur introuvable : installe-le ou indique son chemin dans Paramètres, Émulateurs.': 'Emulator not found: install it or set its path in Settings, Emulators.', 'Personnalisation': 'Customization', "Choisir l'interface": 'Choose the interface', 'Y aller': 'Go there', 'Précédent': 'Previous', 'Suivant': 'Next', 'Terminer': 'Finish',
     // contrôles
+    'Succès débloqués et manquants du jeu': 'Unlocked and missing achievements for this game', 'Succès indisponibles pour le moment.': 'Achievements unavailable right now.',
     'Contrôles': 'Controls', 'Zone morte': 'Dead zone', 'Branche une manette et appuie sur ses boutons : la manette s\'allume et l\'action réglée s\'affiche ici.': 'Plug in a controller and press its buttons: the controller lights up and the assigned action shows here.',
     'Appliquer et relancer le jeu': 'Apply and restart game', 'Au prochain lancement': 'On next launch', "Changer les touches de l'émulateur sans quitter le jeu": "Change the emulator's buttons without leaving the game",
     'Fermeture du jeu pour appliquer les contrôles…': 'Closing the game to apply the controls…',

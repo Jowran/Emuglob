@@ -594,6 +594,44 @@ function dsQuality(exe) {
   Object.keys(DS_QUALITY).forEach((k) => { done[k] = true; });
   fs.writeFileSync(mark, JSON.stringify(done));
 }
+// Azahar : base de Mii (CFL_DB.dat) avec un Mii par défaut si elle n'existe pas. L'éditeur Mii est une appli de la vraie 3DS,
+// donc sans elle certains jeux refusent de démarrer (« Impossible de commencer le jeu sans Mii », Pokémon Rumble World, Mario Kart 7…).
+// Format : 3dbrew « Mii » (sections CFOG / CFHE / CFRA, CRC-16/XMODEM) ; Mii standard du sélecteur de Mii de la 3DS.
+function crc16x(b, from, n) {
+  let c = 0;
+  for (let i = from; i < from + n; i++) { c ^= b[i] << 8; for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; }
+  return c;
+}
+function miiDatabase(name) {
+  const m = Buffer.alloc(0x5c);
+  m[0] = 3; m[1] = 1; m[2] = 0x10; m[3] = 0x30;   // version, copie permise, position, créé sur 3DS
+  m.writeBigUInt64BE(0x3D5000000000C0DEn, 4); m.writeUInt32BE(0x98000001, 0x0c);
+  Buffer.from([2, 0, 0, 0, 0, 1]).copy(m, 0x10);
+  m.writeUInt16BE(0xA600, 0x18);
+  Buffer.from(String(name).slice(0, 10), 'utf16le').copy(m, 0x1a);
+  m[0x2e] = 0x40; m[0x2f] = 0x40; m[0x32] = 0x21; m[0x33] = 0x01;
+  m.writeUInt32BE(0x02684418, 0x34); m.writeUInt32BE(0x26344614, 0x38);
+  [[0x3c, 0x8112], [0x3e, 0x1768], [0x40, 0x0D00], [0x42, 0x0029], [0x44, 0x0052], [0x46, 0x4850]].forEach(([o, v]) => m.writeUInt16BE(v, o));
+  Buffer.from('Emuglob', 'utf16le').copy(m, 0x48);
+  const cfhe = 8 + 100 * 0x5c, cfra = cfhe + 8 + 3000 * 14 + 16, db = Buffer.alloc(0x4BD20);
+  const seal = (s, n) => db.writeUInt16BE(crc16x(db, s, n - 2), s + n - 2);
+  db.write('CFOG', 0, 'latin1'); db.writeUInt16LE(0x100, 4); m.copy(db, 8);
+  db.write('CFHE', cfhe, 'latin1'); db.writeUInt16LE(0xffff, cfhe + 4); db.writeUInt16LE(0xffff, cfhe + 6);
+  for (let i = 0; i < 3000; i++) { const e = cfhe + 8 + i * 14; db.writeUInt16LE(0x7fff, e + 10); db.writeUInt16LE(0x7fff, e + 12); }
+  seal(0, cfra); db.write('CFRA', cfra, 'latin1'); seal(cfra, 0x1CA0);
+  return db;
+}
+function azaharMii(exe) {
+  const AZ = emucfg.adapters.AZ;
+  if (!AZ.match(exe)) return;
+  const dir = path.join(path.dirname(path.dirname(AZ.file(exe))), 'nand', 'data', '0'.repeat(32), 'extdata', '00048000', 'F000000B', 'user');
+  if (!fs.existsSync(dir)) return;   // Azahar jamais lancé : il crée ce dossier à son premier démarrage, la base est ajoutée au lancement suivant
+  const f = path.join(dir, 'CFL_DB.dat');
+  if (fs.existsSync(f)) return;      // déjà des Mii (vraie 3DS copiée, ou ajoutée avant) : on n'y touche pas
+  let user = ''; try { user = (readCfg().ra || {}).user || ''; } catch { /* config illisible */ }
+  fs.writeFileSync(f, miiDatabase(user || 'Mii'));
+  embedLog('Azahar : Mii par défaut ajouté (CFL_DB.dat)');
+}
 ipcMain.handle('emulang:apply', (_e, exes) => {
   const out = [];
   for (const exe of [...new Set((exes || []).filter((x) => typeof x === 'string' && x && fs.existsSync(x)))]) {
@@ -618,6 +656,7 @@ ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode,
     try {
       try { emuFrench(exe); } catch (err) { embedLog('émulateur en français : ' + err.message); }
       try { dsQuality(exe); } catch (err) { embedLog('melonDS DS qualité : ' + err.message); }
+      try { azaharMii(exe); } catch (err) { embedLog('Azahar Mii : ' + err.message); }
       embedLog(`lancement : ${exe} ${args.join(' ')} (intégration : ${embed ? 'oui, mode ' + (mode || 'overlay') : 'non'})`);
       const child = spawn(exe, args, { cwd: path.dirname(exe), detached: true, stdio: 'ignore', env: emuEnv(exe) });
       child.once('error', (err) => resolve({ ok: false, error: err.message }));
