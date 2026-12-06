@@ -602,10 +602,10 @@ function crc16x(b, from, n) {
   for (let i = from; i < from + n; i++) { c ^= b[i] << 8; for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; }
   return c;
 }
-function miiDatabase(name) {
+function miiDatabase(name, sysId) {
   const m = Buffer.alloc(0x5c);
   m[0] = 3; m[1] = 1; m[2] = 0x10; m[3] = 0x30;   // version, copie permise, position, créé sur 3DS
-  m.writeBigUInt64BE(0x3D5000000000C0DEn, 4); m.writeUInt32BE(0x98000001, 0x0c);
+  if (sysId && sysId.length === 8) sysId.copy(m, 4); else m.writeBigUInt64BE(0x3D5000000000C0DEn, 4);   // « System ID » de la console : Mii personnel m.writeUInt32BE(0x98000001, 0x0c);
   Buffer.from([2, 0, 0, 0, 0, 1]).copy(m, 0x10);
   m.writeUInt16BE(0xA600, 0x18);
   Buffer.from(String(name).slice(0, 10), 'utf16le').copy(m, 0x1a);
@@ -628,19 +628,42 @@ function azaharNand(qtIni) {
   const val = (k) => { const m = new RegExp('^' + k + '=(.*)$', 'm').exec(txt); return m ? m[1].trim().replace(/^"(.*)"$/, '$1').replace(/\\\\/g, '\\') : ''; };
   return val('use_custom_storage') === 'true' && val('nand_directory') ? path.normalize(val('nand_directory')) : def;
 }
+// « System ID » des Mii créés sur cette console émulée = GenHashConsoleUnique(0) de la 3DS (comme Azahar le calcule) :
+// SHA-256 de l'identifiant console (bloc 0x00090001 de la sauvegarde système « config ») + sel 0, 8 derniers octets
+function azaharSysId(nand) {
+  try {
+    const b = fs.readFileSync(path.join(nand, 'data', '0'.repeat(32), 'sysdata', '00010017', '00000000', 'config'));
+    const n = b.readUInt16LE(0);
+    for (let k = 0; k < n && 4 + k * 12 + 12 <= b.length; k++) {
+      const o = 4 + k * 12;
+      if (b.readUInt32LE(o) !== 0x00090001 || b.readUInt16LE(o + 8) !== 8) continue;
+      const at = b.readUInt32LE(o + 4);
+      if (at + 8 > b.length) return null;
+      const h = require('crypto').createHash('sha256').update(Buffer.concat([b.subarray(at, at + 8), Buffer.alloc(4)])).digest();
+      return h.subarray(24, 32);
+    }
+  } catch { /* Azahar jamais lancé : pas encore de sauvegarde système */ }
+  return null;
+}
 function azaharMii(exe) {
   const AZ = emucfg.adapters.AZ;
   if (!AZ.match(exe)) return;
-  const base = path.join(azaharNand(AZ.file(exe)), 'data', '0'.repeat(32), 'extdata', '00048000', 'F000000B'), dir = path.join(base, 'user');
-  const f = path.join(dir, 'CFL_DB.dat');
-  if (fs.existsSync(f)) return;      // déjà des Mii (vraie 3DS copiée, ou ajoutée avant) : on n'y touche pas
+  const nand = azaharNand(AZ.file(exe));
+  const base = path.join(nand, 'data', '0'.repeat(32), 'extdata', '00048000', 'F000000B'), dir = path.join(base, 'user');
+  const f = path.join(dir, 'CFL_DB.dat'), sysId = azaharSysId(nand);
+  if (fs.existsSync(f)) {
+    // déjà des Mii : on ne touche qu'à une base créée par Emuglob (auteur « Emuglob ») dont le Mii n'a pas le System ID de cette console
+    let cur; try { cur = fs.readFileSync(f); } catch { return; }
+    const ours = cur.length > 0x5c && cur.toString('utf16le', 8 + 0x48, 8 + 0x48 + 14) === 'Emuglob';
+    if (!ours || !sysId || cur.subarray(12, 20).equals(sysId)) return;
+  }
   // Azahar jamais lancé : on crée le dossier partagé comme il le ferait lui-même (métadonnées vides, 42 pièces de jeu)
   fs.mkdirSync(dir, { recursive: true });
   if (!fs.existsSync(path.join(base, 'metadata'))) fs.writeFileSync(path.join(base, 'metadata'), Buffer.alloc(16));
   if (!fs.existsSync(path.join(dir, 'gamecoin.dat'))) fs.writeFileSync(path.join(dir, 'gamecoin.dat'), Buffer.from([0, 0x4f, 0, 0, 0x2a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xde, 0x07, 0x0c, 0x1d]));
   let user = ''; try { user = (readCfg().ra || {}).user || ''; } catch { /* config illisible */ }
-  fs.writeFileSync(f, miiDatabase(user || 'Mii'));
-  embedLog('Azahar : Mii par défaut ajouté (' + f + ')');
+  fs.writeFileSync(f, miiDatabase(user || 'Mii', sysId));
+  embedLog('Azahar : Mii par défaut ' + (sysId ? 'de cette console ' : '') + 'écrit (' + f + ')');
 }
 ipcMain.handle('emulang:apply', (_e, exes) => {
   const out = [];
