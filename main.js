@@ -787,13 +787,21 @@ ipcMain.handle('az:miiImport', async (_e, exe) => {
     if (m.length === 0x60 && crc16x(m, 0, 0x5e) !== m.readUInt16BE(0x5e)) { bad.push(path.basename(file)); continue; }
     if ((m.length !== 0x5c && m.length !== 0x60) || m[0] !== 3 || !m.readUInt32BE(0x0c)) { bad.push(path.basename(file)); continue; }
     m = Buffer.from(m.subarray(0, 0x5c));
-    if (sysId) sysId.copy(m, 4);   // Mii de cette console : le jeu le voit comme le tien
+    const at = (i) => 8 + i * 0x5c;
+    // déjà dans la base (même Mii ID et même console) : on ne le duplique pas
+    let dup = false;
+    for (let i = 0; i < 100 && !dup; i++) dup = db.readUInt32BE(at(i) + 0x0c) && db.subarray(at(i) + 0x0c, at(i) + 0x10).equals(m.subarray(0x0c, 0x10)) && db.subarray(at(i) + 4, at(i) + 12).equals(m.subarray(4, 12));
+    if (dup) { added.push(m.toString('utf16le', 0x1a, 0x2e).replace(/\0.*$/s, '') || 'Mii'); continue; }
     // case du Mii par défaut d'Emuglob en priorité, sinon 1re case libre
     let slot = -1;
-    for (let i = 0; i < 100 && slot < 0; i++) if (db.toString('utf16le', 8 + i * 0x5c + 0x48, 8 + i * 0x5c + 0x48 + 14) === 'Emuglob') slot = i;
-    for (let i = 0; i < 100 && slot < 0; i++) if (!db.readUInt32BE(8 + i * 0x5c + 0x0c)) slot = i;
+    for (let i = 0; i < 100 && slot < 0; i++) if (db.readUInt32BE(at(i) + 0x0c) && db.toString('utf16le', at(i) + 0x48, at(i) + 0x48 + 14) === 'Emuglob') slot = i;
+    for (let i = 0; i < 100 && slot < 0; i++) if (!db.readUInt32BE(at(i) + 0x0c)) slot = i;
     if (slot < 0) return { ok: false, error: L('la base de Mii est pleine (100)', 'the Mii database is full (100)') };
-    m.copy(db, 8 + slot * 0x5c);
+    // octet 0x02 = place du Mii dans la grille de l'Éditeur Mii : deux Mii au même endroit le font planter → place libre
+    const used = new Set();
+    for (let i = 0; i < 100; i++) if (i !== slot && db.readUInt32BE(at(i) + 0x0c)) used.add(db[at(i) + 2]);
+    if (used.has(m[2])) { for (let k = 0; k < 256; k++) { const p = ((k & 15) << 4) | (k >> 4); if (!used.has(p)) { m[2] = p; break; } } }
+    m.copy(db, at(slot));
     added.push(m.toString('utf16le', 0x1a, 0x2e).replace(/\0.*$/s, '') || 'Mii');
   }
   if (!added.length) return { ok: false, error: L('aucun Mii 3DS / Wii U valide (fichier de 92 ou 96 octets attendu ; les QR codes ne sont pas pris en charge)', 'no valid 3DS / Wii U Mii (92 or 96-byte file expected; QR codes are not supported)') };
