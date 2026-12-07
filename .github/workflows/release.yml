@@ -41,7 +41,7 @@ jobs:
         run: |
           node tools/make-build-info.js
           mkdir -p stage
-          cp -r package.json build-info.json assets tools *.js index.html loading.html stage/
+          cp -r package.json build-info.json assets tools *.js index.html loading.html achpop.html stage/
           npx asar pack stage app.asar
 
       - name: Construire l'exe (dossier win32-x64)

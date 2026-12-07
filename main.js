@@ -544,6 +544,116 @@ function moveCover(r) {
   const b = coverBounds(r), o = cover.getBounds();
   if (b.x !== o.x || b.y !== o.y || b.width !== o.width || b.height !== o.height) cover.setBounds(b);
 }
+// ---------- pop-ups de succès Emuglob : RetroAchievements interrogé pendant le jeu, petite fenêtre transparente au-dessus du jeu ----------
+// Délai : 0 à 3 s après le déblocage (le temps que le site l'enregistre et qu'Emuglob le voie). Les notifications des émulateurs sont
+// coupées au lancement (achpop.js) ; leurs sons restent. Rien n'est affiché si le réglage est désactivé ou sans compte RA.
+const ACH_POLL = 3000, ACH_W = 560, ACH_H = 160;
+let ach = null;   // { timer, seen:Set, queue:[], busy, win, pos, acc, th, rect, embedded, ready }
+const achNativePath = () => path.join(app.getPath('userData'), 'achpop-native.json');
+function achNative(exe, on) {
+  let store = {}; try { store = JSON.parse(fs.readFileSync(achNativePath(), 'utf-8')) || {}; } catch { /* premier passage */ }
+  const res = require('./achpop').apply(exe, on, store);
+  try { fs.writeFileSync(achNativePath(), JSON.stringify(store, null, 1)); } catch { /* sans importance */ }
+  const ch = res.filter((r) => r.status !== 'ok' && r.status !== 'absent');
+  if (ch.length) embedLog('notifications de succès de l\'émulateur : ' + ch.map((r) => `${r.emu} ${r.key} = ${r.status}${r.from !== undefined ? ' (avant : ' + r.from + ')' : ''}${r.error ? ' : ' + r.error : ''}`).join(' ; '));
+}
+function achStart(opts) {
+  achStop();
+  const c = readCfg();
+  if (c.achPop === false || !c.ra || !c.ra.user || !c.ra.key) return;
+  const POS = new Set(['tr', 'tl', 'br', 'bl', 'tc']);
+  ach = { timer: null, seen: new Set(), queue: [], busy: false, win: null, first: true,
+    pos: POS.has(c.achPos) ? c.achPos : 'tr', acc: /^#[0-9a-f]{3,8}$/i.test(opts.acc || '') ? opts.acc : '', th: String(opts.th || ''), rect: opts.rect || null };
+  const me = ach;
+  const tick = async () => {
+    if (ach !== me) return;
+    try {
+      if (net.isOnline()) {
+        const r = await raCall({ endpoint: 'GetUserRecentAchievements', params: { m: 15 }, ttl: 0 });
+        if (ach !== me) return;
+        if (r.ok && Array.isArray(r.data) && !r.stale) {
+          // le plus ancien d'abord ; le premier passage note seulement ce qui était déjà débloqué avant le jeu
+          for (const a of r.data.slice().reverse()) {
+            const k = a.AchievementID + (Number(a.HardcoreMode) ? 'h' : 's');
+            if (me.seen.has(k)) continue;
+            me.seen.add(k);
+            if (!me.first) achShow(a);
+          }
+          me.first = false;
+        }
+      }
+    } catch (err) { embedLog('pop-ups de succès : ' + err.message); }
+    if (ach === me) me.timer = setTimeout(tick, ACH_POLL);
+  };
+  me.timer = setTimeout(tick, 500);
+}
+function achStop() {
+  if (!ach) return;
+  clearTimeout(ach.timer);
+  if (ach.win && !ach.win.isDestroyed()) ach.win.destroy();
+  ach = null;
+}
+async function achShow(a) {
+  const me = ach;
+  if (!me) return;
+  const hc = !!Number(a.HardcoreMode);
+  const item = { kind: 'ach', hc, title: a.Title || '', desc: a.Description || '', pts: Number(a.Points) || 0,
+    img: a.BadgeURL ? 'https://media.retroachievements.org' + a.BadgeURL : a.BadgeName ? `https://media.retroachievements.org/Badge/${a.BadgeName}.png` : '' };
+  // progression du jeu (et jeu maîtrisé quand c'est le dernier)
+  try {
+    const p = await raCall({ endpoint: 'GetGameInfoAndUserProgress', params: { g: a.GameID }, ttl: 0 });
+    if (p.ok && p.data) {
+      const total = Number(p.data.NumAchievements) || 0, got = Number(hc ? p.data.NumAwardedToUserHardcore : p.data.NumAwardedToUser) || 0;
+      Object.assign(item, { got, total });
+      if (total && got >= total) {
+        const pts = Object.values(p.data.Achievements || {}).reduce((n, x) => n + (Number(x.Points) || 0), 0);
+        me.queue.push(item);
+        item.next = { kind: 'mst', hc, title: p.data.Title || a.GameTitle || '', img: p.data.ImageIcon ? 'https://media.retroachievements.org' + p.data.ImageIcon : '',
+          desc: L(`${total} / ${total} succès · ${pts} points`, `${total} / ${total} achievements · ${pts} points`) };
+        return achNext();
+      }
+    }
+  } catch { /* sans progression */ }
+  me.queue.push(item);
+  achNext();
+}
+function achBounds() {
+  const me = ach;
+  let area;
+  if (current && current.embedded && me.rect && win && !win.isDestroyed() && win.isVisible()) area = coverBounds(me.rect);   // zone de jeu dans Emuglob
+  else { const d = win && !win.isDestroyed() && win.isVisible() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay(); area = d.bounds; }
+  const x = me.pos[1] === 'r' ? area.x + area.width - ACH_W : me.pos[1] === 'c' ? area.x + Math.round((area.width - ACH_W) / 2) : area.x;
+  const y = me.pos[0] === 'b' ? area.y + area.height - ACH_H : area.y;
+  return { x: Math.round(x), y: Math.round(y), width: ACH_W, height: ACH_H };
+}
+function achNext() {
+  const me = ach;
+  if (!me || me.busy || !me.queue.length) return;
+  me.busy = true;
+  const item = me.queue.shift();
+  if (item.next) me.queue.unshift(item.next);
+  const ms = item.kind === 'mst' ? 8000 : 5000;
+  const go = () => {
+    if (ach !== me || !me.win || me.win.isDestroyed()) return;
+    me.win.setBounds(achBounds());
+    me.win.showInactive();
+    me.win.setAlwaysOnTop(true, 'screen-saver');
+    me.win.webContents.executeJavaScript(`pop(${JSON.stringify({ ...item, next: undefined, acc: me.acc, th: me.th, pos: me.pos, ms, en: L(false, true) })})`).catch(() => {});
+    setTimeout(() => {
+      if (ach !== me) return;
+      if (!me.queue.length && me.win && !me.win.isDestroyed()) me.win.hide();
+      me.busy = false; achNext();
+    }, ms + 150);
+  };
+  if (me.win && !me.win.isDestroyed()) return go();
+  me.win = new BrowserWindow({ ...achBounds(), frame: false, transparent: true, show: false, focusable: false, skipTaskbar: true, resizable: false, movable: false,
+    minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, backgroundColor: '#00000000',
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+  me.win.setIgnoreMouseEvents(true);
+  me.win.loadFile(path.join(__dirname, 'achpop.html'));
+  me.win.webContents.once('did-finish-load', go);
+  me.win.on('closed', () => { if (ach === me) { me.win = null; me.busy = false; } });
+}
 function backToApp() {
   globalShortcut.unregister(RECOVER);
   if (win && !win.isDestroyed()) { win.show(); win.focus(); }
@@ -1064,7 +1174,7 @@ ipcMain.handle('emulang:apply', (_e, exes) => {
   }
   return out;
 });
-ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode, sync, stream, cover: coverInfo }) =>
+ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode, sync, stream, cover: coverInfo, achPop }) =>
   new Promise((resolve) => {
     if (!exe || !fs.existsSync(exe)) return resolve({ ok: false, error: 'Exécutable introuvable : ' + exe });
     if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) return resolve({ ok: false, error: 'Arguments invalides.' });
@@ -1081,6 +1191,7 @@ ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode,
       try { emuFrench(exe); } catch (err) { embedLog('émulateur en français : ' + err.message); }
       try { dsQuality(exe); } catch (err) { embedLog('melonDS DS qualité : ' + err.message); }
       try { azaharMii(exe); } catch (err) { embedLog('Azahar Mii : ' + err.message); }
+      try { const c = readCfg(); achNative(exe, c.achPop !== false && !!(c.ra && c.ra.user && c.ra.key)); } catch (err) { embedLog('notifications de succès : ' + err.message); }
       embedLog(`lancement : ${exe} ${args.join(' ')} (intégration : ${embed ? 'oui, mode ' + (mode || 'overlay') : 'non'})`);
       const child = spawn(exe, args, { cwd: path.dirname(exe), detached: true, stdio: 'ignore', env: emuEnv(exe) });
       child.once('error', (err) => resolve({ ok: false, error: err.message }));
@@ -1088,6 +1199,7 @@ ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode,
         child.unref();
         const t0 = Date.now(), psb = powerSaveBlocker.start('prevent-display-sleep');
         current = { child, gameId, embedded: false, psb };   // l'écran ne se met pas en veille (jeu à la manette)
+        achStart({ ...(achPop || {}), rect: embed ? rect : null });   // pop-ups de succès Emuglob pendant ce jeu
         const legacyHide = () => {
           if (!hide) return;
           // on laisse l'émulateur ouvrir sa fenêtre par-dessus avant de masquer Emuglob (pas de bureau visible entre les deux)
@@ -1101,6 +1213,7 @@ ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode,
           streamSource = null;
           try { powerSaveBlocker.stop(psb); } catch { /* déjà arrêté */ }   // toujours celui de CE jeu (sinon l'écran ne se met plus jamais en veille)
           if (current && current.child === child) current = null;
+          if (!current) achStop();
           setImmersive(false);   // le jeu est fini : affichage d'avant
           if (helperObj && helperObj.alive) helperObj.send('lkey 0');   // touche « écrans DS » rendue
           embedLog(`émulateur fermé après ${seconds}s (code ${code})`);
@@ -1395,7 +1508,7 @@ ipcMain.handle('emucfg:save', (_e, { exe, changes }) => {
   embedLog(`contrôles ${exe} : ${r.ok ? 'enregistrés (' + r.files.join(', ') + ')' : r.error}`);
   return r;
 });
-ipcMain.handle('game:move', (_e, r) => { moveCover(r); if (helperObj && current && current.embedded) helperObj.send(`move ${r.x} ${r.y} ${r.w} ${r.h}`); });
+ipcMain.handle('game:move', (_e, r) => { moveCover(r); if (ach) ach.rect = r; if (helperObj && current && current.embedded) helperObj.send(`move ${r.x} ${r.y} ${r.w} ${r.h}`); });
 // volume de l'émulateur en cours (mélangeur de Windows), à chaud
 ipcMain.handle('game:vol', (_e, { level, mute }) => new Promise((resolve) => {
   if (!helperObj || !current || !current.child) return resolve({ ok: false, error: 'aucun jeu intégré' });

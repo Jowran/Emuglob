@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data: https://media.retroachievements.org; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src file:">
+<title>Succès</title>
+<style>
+  /* pop-up de succès Emuglob : fenêtre transparente posée sur le jeu, sans souris ni clavier */
+  @font-face { font-family:"Emuglob Rond"; src:url(assets/fonts/rounded-500.woff2) format("woff2"); font-weight:400 500; }
+  @font-face { font-family:"Emuglob Rond"; src:url(assets/fonts/rounded-700.woff2) format("woff2"); font-weight:600 700; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:transparent; color:#fff; font:15px/1.4 "Segoe UI",system-ui,sans-serif; user-select:none; }
+  body { --acc:#5b46d6; --gold:#f5c542; display:flex; padding:18px 24px; }
+  body.r { justify-content:flex-end; } body.c { justify-content:center; } body.b { align-items:flex-end; }
+  .ach { position:relative; width:440px; display:flex; gap:16px; align-items:center; padding:14px 18px 14px 14px; border-radius:20px;
+    background:rgba(18,14,42,.9); border:1px solid rgba(255,255,255,.10);
+    box-shadow:0 12px 30px rgba(0,0,0,.5), 0 0 26px -8px color-mix(in srgb, var(--acc) 75%, transparent); overflow:hidden; opacity:0; }
+  .ach::after { content:""; position:absolute; left:0; right:0; bottom:0; height:3px; background:rgba(255,255,255,.08); }
+  .bar { position:absolute; left:0; bottom:0; height:3px; background:var(--acc); z-index:1; border-radius:0 2px 2px 0; transition:width .9s ease-out .5s; }
+  .badge { flex:none; width:68px; height:68px; border-radius:14px; overflow:hidden; background:rgba(255,255,255,.08); box-shadow:0 0 0 2px rgba(255,255,255,.14); }
+  .badge img { width:100%; height:100%; display:block; object-fit:cover; }
+  .tx { flex:1; min-width:0; }
+  .lb { display:flex; align-items:center; gap:7px; font-size:11px; font-weight:700; letter-spacing:1.6px; text-transform:uppercase; color:color-mix(in srgb, var(--acc) 55%, #fff); }
+  .lb svg { width:14px; height:14px; flex:none; }
+  .tt { font-size:18px; font-weight:700; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ds { font-size:13px; color:#b9b4d4; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cnt { font-size:11px; color:#8f89b4; margin-top:4px; }
+  .cnt:empty { display:none; }
+  .pt { flex:none; align-self:flex-start; margin-top:2px; font-size:13px; font-weight:700; padding:3px 10px; border-radius:11px; background:rgba(255,255,255,.10); }
+  .pt:empty { display:none; }
+  /* Hardcore : liseré doré */
+  .ach.hc { --acc:var(--gold); }
+  .ach.hc .pt { background:color-mix(in srgb, var(--gold) 22%, transparent); color:#ffe08a; }
+  /* jeu maîtrisé */
+  .ach.mst { width:500px; --acc:var(--gold); background:linear-gradient(120deg, rgba(60,44,8,.94), rgba(24,18,42,.94) 60%); }
+  .ach.mst .badge { width:84px; height:84px; border-radius:50%; box-shadow:0 0 0 3px var(--gold), 0 0 24px rgba(245,197,66,.55); }
+  .ach.mst .tt { font-size:20px; }
+  .ach.mst::before { content:""; position:absolute; top:0; bottom:0; width:120px; left:-160px; background:linear-gradient(100deg,transparent,rgba(255,255,255,.18),transparent); transform:skewX(-20deg); animation:shine 2.4s ease-in-out .6s infinite; }
+  @keyframes shine { to { left:120%; } }
+  /* thème Wii */
+  body.wii .ach { background:rgba(255,255,255,.96); color:#555b63; border:3px solid #8fd8f5; box-shadow:0 10px 30px rgba(0,0,0,.25); --acc:#22a6dc; font-family:"Emuglob Rond","Segoe UI",sans-serif; border-radius:26px; }
+  body.wii .ach.hc, body.wii .ach.mst { --acc:#e0a50f; border-color:#f3d47a; }
+  body.wii .ach.mst { background:linear-gradient(120deg,#fff8e1,#fff 60%); }
+  body.wii .ds { color:#8a9097; } body.wii .cnt { color:#9aa0a6; } body.wii .lb { color:var(--acc); }
+  body.wii .pt { background:#e6f6fd; color:#1b8fbf; } body.wii .ach::after { background:#e3eef3; }
+  /* entrée / sortie (côté de l'écran où est la pop-up) */
+  .ach.in { animation:in .45s cubic-bezier(.2,.9,.25,1) forwards; }
+  .ach.out { animation:out .35s ease-in forwards; }
+  @keyframes in { from { transform:translateX(var(--dx,30px)) translateY(var(--dy,0)) scale(.96); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes out { from { transform:none; opacity:1; } to { transform:translateX(var(--dx,30px)) translateY(var(--dy,0)); opacity:0; } }
+</style>
+</head>
+<body>
+<div class="ach" id="a">
+  <div class="badge"><img id="img" alt=""></div>
+  <div class="tx">
+    <div class="lb"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 3h10v2h4v3a5 5 0 0 1-4.6 5A5 5 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A5 5 0 0 1 7.6 13 5 5 0 0 1 3 8V5h4Zm0 4H5v1a3 3 0 0 0 2 2.8Zm10 0v3.8A3 3 0 0 0 19 8V7Z"/></svg><span id="lb"></span></div>
+    <div class="tt" id="tt"></div>
+    <div class="ds" id="ds"></div>
+    <div class="cnt" id="cnt"></div>
+  </div>
+  <div class="pt" id="pt"></div>
+  <span class="bar" id="bar"></span>
+</div>
+<script>
+  // appelée par Emuglob : pop({ kind:'ach'|'mst', hc, title, desc, pts, img, got, total, acc, th, pos, ms, en })
+  const $ = (id) => document.getElementById(id);
+  let t1 = 0, t2 = 0;
+  window.pop = (d) => {
+    clearTimeout(t1); clearTimeout(t2);
+    const en = !!d.en, a = $('a'), b = document.body, pos = d.pos || 'tr';
+    b.className = (pos[1] === 'r' ? 'r' : pos[1] === 'c' ? 'c' : '') + (pos[0] === 'b' ? ' b' : '') + (d.th === 'wii' ? ' wii' : '');
+    if (d.acc && d.th !== 'wii') b.style.setProperty('--acc', d.acc);
+    a.style.setProperty('--dx', pos[1] === 'r' ? '30px' : pos[1] === 'l' ? '-30px' : '0px');
+    a.style.setProperty('--dy', pos[1] === 'c' ? (pos[0] === 'b' ? '24px' : '-24px') : '0px');
+    a.className = 'ach' + (d.kind === 'mst' ? ' mst' : d.hc ? ' hc' : '');
+    $('img').src = d.img || ''; $('img').style.visibility = d.img ? '' : 'hidden';
+    $('tt').textContent = d.title || '';
+    $('ds').textContent = d.desc || '';
+    const pct = d.total ? Math.round(100 * d.got / d.total) : 0;
+    if (d.kind === 'mst') {
+      $('lb').textContent = d.hc ? (en ? 'Game mastered' : 'Jeu maîtrisé') : (en ? 'Game completed' : 'Jeu terminé');
+      $('cnt').textContent = ''; $('pt').textContent = '';
+    } else {
+      $('lb').textContent = (en ? 'Achievement unlocked' : 'Succès débloqué') + (d.hc ? ' · Hardcore' : '');
+      $('cnt').textContent = d.total ? `${d.got} / ${d.total} ${en ? 'achievements' : 'succès'}` : '';
+      $('pt').textContent = d.pts ? `${d.pts} pts` : '';
+    }
+    const bar = $('bar');
+    bar.style.transition = 'none'; bar.style.width = (d.kind === 'mst' ? 100 : Math.max(0, pct - (d.total ? 100 / d.total : 0))) + '%';
+    void bar.offsetWidth; bar.style.transition = ''; bar.style.width = (d.kind === 'mst' ? 100 : pct) + '%';
+    void a.offsetWidth; a.classList.add('in');
+    t1 = setTimeout(() => { a.classList.remove('in'); a.classList.add('out'); }, Math.max(1500, (d.ms || 5000) - 350));
+  };
+</script>
+</body>
+</html>

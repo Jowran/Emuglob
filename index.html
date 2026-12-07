@@ -1265,6 +1265,8 @@
   <div class="row" style="margin-top:0;justify-content:flex-start"><button id="s-rematch">Relancer la détection des jeux</button></div>
   <label>Débloquer des succès hors RALibretro : connecte-toi une fois dans l'émulateur</label>
   <div id="s-raemu"></div>
+  <label style="display:flex;align-items:center;gap:8px;color:#fff;font-size:14px;margin-top:14px"><input type="checkbox" id="s-achpop" style="width:auto"> Pop-ups de succès Emuglob (remplacent celles des émulateurs)</label>
+  <select id="s-achpos" style="margin-top:6px"><option value="tr">En haut à droite</option><option value="tl">En haut à gauche</option><option value="tc">En haut au centre</option><option value="br">En bas à droite</option><option value="bl">En bas à gauche</option></select>
   </div>
   <div data-sec="jeu">
   <label style="display:flex;align-items:center;gap:8px;color:#fff;font-size:14px;margin-top:14px"><input type="checkbox" id="s-embed" style="width:auto"> Intégrer l'émulateur dans la fenêtre Emuglob (expérimental, Windows)</label>
@@ -2682,7 +2684,7 @@ async function launch(g, opts = {}) {
   const embed = opts.embed !== undefined ? opts.embed : cfg.embedGames !== false;
   if (embed) { args = args.filter((a) => !FS_FLAGS.has(a.toLowerCase())); enterGame(g); }   // fenêtre intégrée : pas de plein écran de l'émulateur
   const sync = cfg.shareSaves !== false || emu.id === 'cemu' ? { gameId: g.id, rom: rom, emu: plainEmu(emu), emus: cfg.emulators.map(plainEmu), tid: g.wiiuTid || '', title: g.title || '' } : null;
-  const r = await api.launch({ exe: emu.exe, args, gameId: g.id, hide: cfg.hideWhilePlaying !== false, embed, rect: embed ? gameRect() : null, mode: cfg.embedMode || 'overlay', stream: !!cfg.streamMirror, sync, cover: { title: g.title, emu: emu.name, id: emu.id, img: artUrl(g), c: flowColor(g), f: cartForm(g, emu), k: (/^(dolphin|pcsx2|cemu|ppsspp)$/.test(emu.id) || g.platform === 'ps1' || (hasLib(g) && DISC_SYS.has(g.system))) ? 'disc' : 'cart' } });
+  const r = await api.launch({ exe: emu.exe, args, gameId: g.id, hide: cfg.hideWhilePlaying !== false, embed, rect: embed ? gameRect() : null, mode: cfg.embedMode || 'overlay', stream: !!cfg.streamMirror, sync, achPop: { acc: getComputedStyle(document.body).getPropertyValue('--acc').trim(), th: document.body.dataset.th || '' }, cover: { title: g.title, emu: emu.name, id: emu.id, img: artUrl(g), c: flowColor(g), f: cartForm(g, emu), k: (/^(dolphin|pcsx2|cemu|ppsspp)$/.test(emu.id) || g.platform === 'ps1' || (hasLib(g) && DISC_SYS.has(g.system))) ? 'disc' : 'cart' } });
   if (!r.ok) { if (embed) leaveGame(); return toast(r.error); }
   playing = g; playStart = Date.now(); presence(g);
   if (g.raId > 0) loadProg(g).then(() => { if (playing === g) presence(g); });
@@ -3778,6 +3780,8 @@ function openSettings(sec) {
   $('#s-embed').checked = cfg.embedGames !== false;
   $('#s-mode').value = cfg.embedMode || 'overlay';
   $('#s-stream').checked = !!cfg.streamMirror;
+  $('#s-achpop').checked = cfg.achPop !== false; $('#s-achpos').value = cfg.achPos || 'tr'; $('#s-achpos').disabled = !$('#s-achpop').checked;
+  $('#s-achpop').onchange = () => { $('#s-achpos').disabled = !$('#s-achpop').checked; };
   $('#s-log').onclick = () => api.openEmbedLog();
   api.portableStatus().then((p) => {
     $('#s-port').hidden = p.portable;
@@ -3790,7 +3794,7 @@ function openSettings(sec) {
     const r = await api.portableMake();
     toast(r.ok ? 'Mode portable activé : redémarrage…' : 'Impossible : ' + r.error);
   };
-  const commit = () => { cfg.ra = { user: $('#s-user').value.trim(), key: $('#s-key').value.trim() }; cfg.hideWhilePlaying = $('#s-hide').checked; cfg.embedGames = $('#s-embed').checked; cfg.embedMode = $('#s-mode').value; cfg.streamMirror = $('#s-stream').checked; cfg.startFullscreen = $('#s-fs').checked; cfg.shareSaves = $('#s-saves').checked; cfg.discord = { ...(cfg.discord || {}), on: $('#s-dc').checked };
+  const commit = () => { cfg.ra = { user: $('#s-user').value.trim(), key: $('#s-key').value.trim() }; cfg.hideWhilePlaying = $('#s-hide').checked; cfg.embedGames = $('#s-embed').checked; cfg.embedMode = $('#s-mode').value; cfg.streamMirror = $('#s-stream').checked; cfg.achPop = $('#s-achpop').checked; cfg.achPos = $('#s-achpos').value; cfg.startFullscreen = $('#s-fs').checked; cfg.shareSaves = $('#s-saves').checked; cfg.discord = { ...(cfg.discord || {}), on: $('#s-dc').checked };
     if (autoInit !== null && $('#s-auto').checked !== autoInit) { autoInit = $('#s-auto').checked; api.autostart(autoInit); } save(); };
   $('#s-raemu').innerHTML = RA_EMUS.map((x) => `<div class="raemu"><div><b>${x.n}</b> <span class="muted">${x.c}</span><br><small>${x.w}</small></div><button data-emu="${x.id}">Ouvrir ${x.n}</button></div>`).join('')
     + `<p class="muted" style="font-size:12px;margin:8px 0 0">${RA_NONE}</p>`;

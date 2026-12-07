@@ -12,6 +12,9 @@
   document.documentElement.lang = 'en';
 
   const D = {
+    // pop-ups de succès Emuglob
+    'Pop-ups de succès Emuglob (remplacent celles des émulateurs)': 'Emuglob achievement pop-ups (replace the emulators\' own)',
+    'En haut à droite': 'Top right', 'En haut à gauche': 'Top left', 'En haut au centre': 'Top center', 'En bas à droite': 'Bottom right', 'En bas à gauche': 'Bottom left',
     // émulateurs en français
     'Émulateurs en français': 'Emulators in French', 'Seulement si Emuglob est en français': 'Only when Emuglob is in French', 'Désactivé': 'Off', 'Activé · langue réglée au lancement': 'On · language set at launch',
     "Quand Emuglob est en français, chaque émulateur passe en français à son lancement : menus et langue de la console (DS, 3DS, Wii, GameCube, Wii U, PSP). Une seule fois par réglage : si tu changes la langue dans l'émulateur, Emuglob la laisse. La région n'est jamais changée (sauvegardes et jeux NTSC intacts). PS2 : la langue se règle dans le BIOS.":
