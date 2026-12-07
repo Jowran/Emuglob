@@ -602,10 +602,11 @@ function crc16x(b, from, n) {
   for (let i = from; i < from + n; i++) { c ^= b[i] << 8; for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; }
   return c;
 }
-function miiDatabase(name, sysId) {
+function miiData(name, sysId) {
   const m = Buffer.alloc(0x5c);
   m[0] = 3; m[1] = 1; m[2] = 0x10; m[3] = 0x30;   // version, copie permise, position, créé sur 3DS
-  if (sysId && sysId.length === 8) sysId.copy(m, 4); else m.writeBigUInt64BE(0x3D5000000000C0DEn, 4);   // « System ID » de la console : Mii personnel m.writeUInt32BE(0x98000001, 0x0c);
+  if (sysId && sysId.length === 8) sysId.copy(m, 4); else m.writeBigUInt64BE(0x3D5000000000C0DEn, 4);   // « System ID » de la console : Mii personnel
+  m.writeUInt32BE(0x98000001, 0x0c);   // Mii ID : Mii normal (0 = case vide)
   Buffer.from([2, 0, 0, 0, 0, 1]).copy(m, 0x10);
   m.writeUInt16BE(0xA600, 0x18);
   Buffer.from(String(name).slice(0, 10), 'utf16le').copy(m, 0x1a);
@@ -613,8 +614,14 @@ function miiDatabase(name, sysId) {
   m.writeUInt32BE(0x02684418, 0x34); m.writeUInt32BE(0x26344614, 0x38);
   [[0x3c, 0x8112], [0x3e, 0x1768], [0x40, 0x0D00], [0x42, 0x0029], [0x44, 0x0052], [0x46, 0x4850]].forEach(([o, v]) => m.writeUInt16BE(v, o));
   Buffer.from('Emuglob', 'utf16le').copy(m, 0x48);
-  const cfhe = 8 + 100 * 0x5c, cfra = cfhe + 8 + 3000 * 14 + 16, db = Buffer.alloc(0x4BD20);
-  const seal = (s, n) => db.writeUInt16BE(crc16x(db, s, n - 2), s + n - 2);
+  return m;
+}
+const MII_CFHE = 8 + 100 * 0x5c, MII_CFRA = MII_CFHE + 8 + 3000 * 14 + 16;
+const miiSeal = (db, s, n) => db.writeUInt16BE(crc16x(db, s, n - 2), s + n - 2);
+function miiDatabase(name, sysId) {
+  const m = miiData(name, sysId);
+  const cfhe = MII_CFHE, cfra = MII_CFRA, db = Buffer.alloc(0x4BD20);
+  const seal = (s, n) => miiSeal(db, s, n);
   db.write('CFOG', 0, 'latin1'); db.writeUInt16LE(0x100, 4); m.copy(db, 8);
   db.write('CFHE', cfhe, 'latin1'); db.writeUInt16LE(0xffff, cfhe + 4); db.writeUInt16LE(0xffff, cfhe + 6);
   for (let i = 0; i < 3000; i++) { const e = cfhe + 8 + i * 14; db.writeUInt16LE(0x7fff, e + 10); db.writeUInt16LE(0x7fff, e + 12); }
@@ -651,17 +658,26 @@ function azaharMii(exe) {
   const nand = azaharNand(AZ.file(exe));
   const base = path.join(nand, 'data', '0'.repeat(32), 'extdata', '00048000', 'F000000B'), dir = path.join(base, 'user');
   const f = path.join(dir, 'CFL_DB.dat'), sysId = azaharSysId(nand);
+  let user = ''; try { user = (readCfg().ra || {}).user || ''; } catch { /* config illisible */ }
   if (fs.existsSync(f)) {
-    // déjà des Mii : on ne touche qu'à une base créée par Emuglob (auteur « Emuglob ») dont le Mii n'a pas le System ID de cette console
     let cur; try { cur = fs.readFileSync(f); } catch { return; }
-    const ours = cur.length > 0x5c && cur.toString('utf16le', 8 + 0x48, 8 + 0x48 + 14) === 'Emuglob';
+    if (cur.length < MII_CFRA || cur.toString('latin1', 0, 4) !== 'CFOG') return;   // format inconnu : on n'y touche pas
+    // base vide (créée par le jeu lui-même au premier lancement, sans éditeur Mii) : on met le Mii dans la 1re case
+    let empty = true; for (let i = 0; i < 100; i++) if (cur.readUInt32BE(8 + i * 0x5c + 0x0c)) { empty = false; break; }
+    if (empty) {
+      miiData(user || 'Mii', sysId).copy(cur, 8); miiSeal(cur, 0, MII_CFRA);
+      fs.writeFileSync(f, cur);
+      embedLog('Azahar : Mii par défaut ajouté dans la base vide (' + f + ')');
+      return;
+    }
+    // déjà des Mii : on ne touche qu'à une base créée par Emuglob (auteur « Emuglob ») dont le Mii n'a pas le System ID de cette console
+    const ours = cur.toString('utf16le', 8 + 0x48, 8 + 0x48 + 14) === 'Emuglob';
     if (!ours || !sysId || cur.subarray(12, 20).equals(sysId)) return;
   }
   // Azahar jamais lancé : on crée le dossier partagé comme il le ferait lui-même (métadonnées vides, 42 pièces de jeu)
   fs.mkdirSync(dir, { recursive: true });
   if (!fs.existsSync(path.join(base, 'metadata'))) fs.writeFileSync(path.join(base, 'metadata'), Buffer.alloc(16));
   if (!fs.existsSync(path.join(dir, 'gamecoin.dat'))) fs.writeFileSync(path.join(dir, 'gamecoin.dat'), Buffer.from([0, 0x4f, 0, 0, 0x2a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xde, 0x07, 0x0c, 0x1d]));
-  let user = ''; try { user = (readCfg().ra || {}).user || ''; } catch { /* config illisible */ }
   fs.writeFileSync(f, miiDatabase(user || 'Mii', sysId));
   embedLog('Azahar : Mii par défaut ' + (sysId ? 'de cette console ' : '') + 'écrit (' + f + ')');
 }
