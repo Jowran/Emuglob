@@ -210,6 +210,11 @@
   dialog input, dialog select { width:100%; padding:8px 10px; border-radius:8px; border:1px solid #3a3560; background:#120f2a; color:#fff; font:inherit; }
   .row { display:flex; gap:8px; margin-top:16px; justify-content:flex-end; }
   #dlg-mii { width:min(980px, 96vw); }
+  #dlg-mtr { width:min(560px, 96vw); }
+  .mseg { display:flex; gap:6px; } .mseg button { flex:1; padding:7px; border-radius:8px; background:rgba(255,255,255,.06); border:0; color:inherit; font:inherit; cursor:pointer; } .mseg button.on { background:#5b46d6; color:#fff; } .mseg button:disabled { opacity:.35; cursor:default; }
+  #mt-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:4px; max-height:42vh; overflow:auto; margin:10px 0; min-height:40px; }
+  #mt-list label { display:flex; align-items:center; gap:8px; padding:5px 8px; border-radius:8px; background:rgba(255,255,255,.06); cursor:pointer; margin:0; } #mt-list img { width:30px; height:30px; flex:none; } #mt-list input { width:auto; margin:0; flex:none; } #mt-list label { justify-content:flex-start; font-size:14px; color:inherit; text-transform:none; letter-spacing:0; }
+  body[data-th=wii] .mseg button.on { background:#2fb4e8; }
   #mi-body { display:grid; grid-template-columns:170px 230px 1fr; gap:18px; margin-top:10px; }
   #mi-list { display:flex; flex-direction:column; gap:4px; max-height:56vh; overflow:auto; }
   #mi-list button { text-align:left; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,.06); border:0; color:inherit; font:inherit; cursor:pointer; }
@@ -1138,7 +1143,16 @@
     <div><div id="mi-tabs"></div><div id="mi-ctl"></div></div>
   </div>
   <div id="mi-note" style="color:var(--muted);font-size:12px;margin-top:10px">Aperçu officiel par le service Mii Studio de Nintendo (internet requis : les traits du Mii y sont envoyés). Hors ligne, aperçu simplifié dessiné par Emuglob.</div>
-  <div class="row"><button id="mi-ok" style="margin-right:auto">Fermer</button><button id="mi-del">Supprimer</button><button id="mi-save" style="background:#5b46d6">Enregistrer</button></div>
+  <div class="row"><button id="mi-ok">Fermer</button><button id="mi-tr" style="margin-right:auto">Transférer…</button><button id="mi-del">Supprimer</button><button id="mi-save" style="background:#5b46d6">Enregistrer</button></div>
+</dialog>
+
+<dialog id="dlg-mtr">
+  <h2>Transférer des Mii</h2>
+  <label>De</label><div id="mt-from" class="mseg"></div>
+  <div id="mt-list"></div>
+  <label>Vers</label><div id="mt-to" class="mseg"></div>
+  <div id="mt-state" style="color:var(--muted);font-size:12px;margin-top:10px;min-height:1.2em"></div>
+  <div class="row"><button id="mt-ok" style="margin-right:auto">Fermer</button><button id="mt-all">Tout cocher</button><button id="mt-go" style="background:#5b46d6">Transférer</button></div>
 </dialog>
 
 <dialog id="dlg-inst">
@@ -5077,7 +5091,41 @@ async function openMiiEditor() {
     toast(`Mii supprimé : 3DS${miiAlso(r)}.`); load();
   };
   $('#mi-ok').onclick = () => d.close();
+  $('#mi-tr').onclick = async () => { await openMiiTransfer(az.exe); load(cur && cur.slot); };
   d.showModal(); load();
+}
+// transfert de Mii d'une console à une autre (3DS = Azahar, Wii = Dolphin, Wii U = Cemu)
+function openMiiTransfer(exe) {
+  const d = $('#dlg-mtr'), CONS = [['3ds', '3DS', 'azahar'], ['wii', 'Wii', 'dolphin'], ['wiiu', 'Wii U', 'cemu']];
+  const have = (id) => { const e = cfg.emulators.find((x) => x.id === id); return !!(e && e.exe); };
+  let from = '3ds', list = [];
+  const to = new Set();
+  const seg = () => {
+    $('#mt-from').innerHTML = CONS.map(([c, n, id]) => `<button data-c="${c}" class="${c === from ? 'on' : ''}" ${have(id) ? '' : 'disabled title="Émulateur non réglé"'}>${n}</button>`).join('');
+    to.delete(from);
+    $('#mt-to').innerHTML = CONS.map(([c, n, id]) => `<button data-c="${c}" class="${to.has(c) ? 'on' : ''}" ${have(id) && c !== from ? '' : 'disabled'}>${n}</button>`).join('');
+  };
+  const load = async () => {
+    seg(); $('#mt-list').innerHTML = ''; $('#mt-state').textContent = 'Lecture…';
+    const r = await api.miiRead({ con: from, exe });
+    list = r.ok ? r.list : [];
+    $('#mt-state').textContent = r.ok ? (list.length ? '' : 'Aucun Mii sur cette console.') : 'Échec : ' + r.error;
+    $('#mt-list').innerHTML = list.map((m, i) => `<label><input type="checkbox" data-i="${i}">${navigator.onLine ? `<img src="${miiStudioUrl(Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0)), 'face', 96)}" alt="" onerror="this.remove()">` : ''}${esc(m.name)}</label>`).join('');
+  };
+  $('#mt-from').onclick = (e) => { const x = e.target.closest('button'); if (!x || x.disabled || x.dataset.c === from) return; from = x.dataset.c; load(); };
+  $('#mt-to').onclick = (e) => { const x = e.target.closest('button'); if (!x || x.disabled) return; to.has(x.dataset.c) ? to.delete(x.dataset.c) : to.add(x.dataset.c); seg(); };
+  $('#mt-all').onclick = () => { const b = [...$('#mt-list').querySelectorAll('input')], on = !b.every((x) => x.checked); b.forEach((x) => { x.checked = on; }); };
+  $('#mt-go').onclick = async () => {
+    const data = [...$('#mt-list').querySelectorAll('input:checked')].map((x) => list[+x.dataset.i].data);
+    if (!data.length) return toast('Coche au moins un Mii.');
+    if (!to.size) return toast('Choisis la console de destination.');
+    $('#mt-state').textContent = 'Transfert…';
+    const r = await api.miiTransfer({ exe, data, to: [...to] });
+    $('#mt-state').textContent = r.ok ? `${data.length} Mii transféré(s) : ${r.done.join(', ')}.` : 'Échec : ' + r.error;
+  };
+  $('#mt-ok').onclick = () => d.close();
+  d.showModal(); load();
+  return new Promise((res) => d.addEventListener('close', res, { once: true }));
 }
 // consoles où le Mii a aussi été copié (Wii = Dolphin, Wii U = Cemu), ou pourquoi pas
 const miiAlso = (r) => (r.also || []).map((x) => (/^Wii( U)?$/.test(x) ? ', ' + x : ' (' + x + ')')).join('');

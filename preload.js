@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('api', {
   azMiiImport: (exe) => ipcRenderer.invoke('az:miiImport', exe),
   azMiiList: (exe) => ipcRenderer.invoke('az:miiList', exe),
   azMiiSave: (o) => ipcRenderer.invoke('az:miiSave', o),
+  miiRead: (o) => ipcRenderer.invoke('mii:read', o),
+  miiTransfer: (o) => ipcRenderer.invoke('mii:transfer', o),
   miiAssets: (paths) => ipcRenderer.invoke('mii:assets', paths),
   wiiuSaveList: (q) => ipcRenderer.invoke('wiiusave:list', q),
   wiiuSaveSnap: (q) => ipcRenderer.invoke('wiiusave:snap', q),
