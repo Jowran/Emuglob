@@ -988,9 +988,33 @@ const QUICK = {
     { key: 'fps', label: 'Afficher les FPS', file: f, sec: 'EmuCore/GS', k: 'OsdShowFPS', opts: YN('false', 'true'), def: 'false' },
   ]; },
 };
+// Azahar : langue de la console = sauvegarde système « config » de la nand (bloc 0x000A0002, 1 octet), région et résolution = qt-config.ini
+// (format Qt : « clé\\default=true » fait ignorer la valeur, donc on le passe à false)
+const CTR_LANGS = [['0', '日本語 (japonais)'], ['1', 'English'], ['2', 'Français'], ['3', 'Deutsch'], ['4', 'Italiano'], ['5', 'Español'], ['6', '简体中文 (chinois simplifié)'], ['7', '한국어 (coréen)'], ['8', 'Nederlands'], ['9', 'Português'], ['10', 'Русский'], ['11', '繁體中文 (chinois traditionnel)']];
+function azNand(exe) {
+  const qt = AZ.file(exe), def = path.join(path.dirname(path.dirname(qt)), 'nand'), ini = new Ini(readText(qt) || '');
+  const v = (k) => unq((ini.get('Data%20Storage', k) || ini.get('Data Storage', k) || '').trim());
+  return v('use_custom_storage') === 'true' && v('nand_directory') ? path.normalize(v('nand_directory').replace(/\\\\/g, '\\')) : def;
+}
+const ctrCfg = (exe) => path.join(azNand(exe), 'data', '0'.repeat(32), 'sysdata', '00010017', '00000000', 'config');
+function ctrLangAt(b) {
+  const n = b.readUInt16LE(0);
+  if (n < 1 || n > 1000 || 4 + n * 12 > b.length) throw new Error('config 3DS illisible');
+  for (let k = 0; k < n; k++) { const o = 4 + k * 12; if (b.readUInt32LE(o) === 0x000A0002 && b.readUInt16LE(o + 8) === 1) return o + 4; }
+  throw new Error('langue 3DS introuvable');
+}
+QUICK.azahar = (exe) => { const f = AZ.file(exe), c = ctrCfg(exe); return [
+  { key: 'lang', label: 'Langue de la console (et des jeux)', file: c, bin: true, opts: CTR_LANGS, def: '1',
+    get: () => { try { const b = fs.readFileSync(c); return String(b[ctrLangAt(b)]); } catch { return undefined; } },
+    put: (v) => { const b = fs.readFileSync(c); b[ctrLangAt(b)] = +v; fs.copyFileSync(c, c + '.bak'); fs.writeFileSync(c, b); } },
+  { key: 'region', label: 'Région de la console', file: f, sec: 'System', k: 'region_value', qt: true, def: '-1',
+    opts: [['-1', 'Automatique (selon le jeu)'], ['0', 'Japon'], ['1', 'Amérique du Nord'], ['2', 'Europe'], ['3', 'Australie'], ['4', 'Chine'], ['5', 'Corée'], ['6', 'Taïwan']] },
+  { key: 'res', label: 'Résolution interne', file: f, sec: 'Renderer', k: 'resolution_factor', qt: true, def: '1',
+    opts: [['0', 'Auto (taille de la fenêtre)'], ['1', 'Native (400×240)'], ['2', '2x'], ['3', '3x (720p)'], ['4', '4x'], ['5', '5x (1080p)'], ['6', '6x'], ['8', '8x (4K)']] },
+]; };
 const sameVal = (a, b) => (a !== '' && !isNaN(a) && b !== '' && !isNaN(b) ? parseFloat(a) === parseFloat(b) : String(a).toLowerCase() === String(b).toLowerCase());
 function quickFor(exe) {
-  const id = /dolphin/i.test(path.basename(exe || '')) ? 'dolphin' : /pcsx2/i.test(path.basename(exe || '')) ? 'pcsx2' : '';
+  const id = /dolphin/i.test(path.basename(exe || '')) ? 'dolphin' : /pcsx2/i.test(path.basename(exe || '')) ? 'pcsx2' : AZ.match(exe || '') ? 'azahar' : '';
   return id ? { id, items: QUICK[id](exe) } : null;
 }
 function quick(exe) {
@@ -998,8 +1022,13 @@ function quick(exe) {
   if (!q) return { ok: false, error: 'pas de réglages rapides pour cet émulateur' };
   const cache = {};
   const items = q.items.map((it) => {
-    const ini = cache[it.file] || (cache[it.file] = new Ini(readText(it.file) || ''));
-    const raw = ini.get(it.sec, it.k), cur = raw === undefined ? it.def : raw.trim();
+    let raw;
+    if (it.bin) raw = it.get();
+    else {
+      const ini = cache[it.file] || (cache[it.file] = new Ini(readText(it.file) || ''));
+      raw = it.qt && String(ini.get(it.sec, it.k + '\\default')).trim() === 'true' ? undefined : ini.get(it.sec, it.k);
+    }
+    const cur = raw === undefined ? it.def : raw.trim();
     const o = it.opts.find(([v]) => sameVal(v, cur));
     return { key: it.key, label: it.label, opts: o ? it.opts : [...it.opts, [cur, cur]], value: o ? o[0] : cur };
   });
@@ -1012,8 +1041,11 @@ function quickSave(exe, values) {
   const byFile = {};
   for (const it of q.items) if (values[it.key] !== undefined && it.opts.some(([v]) => v === String(values[it.key]))) (byFile[it.file] = byFile[it.file] || []).push(it);
   for (const [f, its] of Object.entries(byFile)) {
+    if (its[0].bin) { its.forEach((it) => it.put(String(values[it.key]))); continue; }
     const ini = new Ini(readText(f) || '');
-    for (const it of its) ini.set(it.sec, it.k, String(values[it.key]));
+    for (const it of its) {
+      if (it.qt) { ini.set(it.sec, it.k + '\\default', 'false', '='); ini.set(it.sec, it.k, String(values[it.key]), '='); } else ini.set(it.sec, it.k, String(values[it.key]));
+    }
     writeWithBackup(f, ini.toString());
   }
   return Object.values(byFile).reduce((n, a) => n + a.length, 0);
