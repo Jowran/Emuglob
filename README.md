@@ -43,7 +43,7 @@ Windows 10 / 11 · 64-bit · English and French · [Download](../../releases/lat
 <img src="docs/chargement.jpg" width="360" alt="Loading screen">
 
 ### RetroAchievements
-- **Emuglob pop-ups** over the game when you unlock an achievement, the same for every emulator. The emulators' own notifications are turned off (and put back if you disable the option).
+- **Emuglob pop-ups** over the game when you unlock an achievement, the same for every emulator (default). You can switch back to each emulator's own notifications in Settings, RetroAchievements.
 
   <img src="docs/popup-succes.png" width="460" alt="Achievement pop-up">
 
