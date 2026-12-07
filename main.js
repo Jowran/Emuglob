@@ -811,6 +811,75 @@ ipcMain.handle('az:miiImport', async (_e, exe) => {
   embedLog(`Azahar : Mii importé(s) : ${added.join(', ')}${bad.length ? ' ; refusés : ' + bad.join(', ') : ''}`);
   return { ok: true, added, bad };
 });
+// ---------- éditeur Mii d'Emuglob : liste, création, modification, suppression dans la base d'Azahar ----------
+function azMiiOpen(exe) {
+  const AZ = emucfg.adapters.AZ;
+  if (!exe || !AZ.match(exe) || !fs.existsSync(exe)) throw new Error(L("règle d'abord le chemin d'Azahar", 'set the Azahar path first'));
+  const nand = azaharNand(AZ.file(exe)), sysId = azaharSysId(nand);
+  const base = path.join(nand, 'data', '0'.repeat(32), 'extdata', '00048000', 'F000000B'), dir = path.join(base, 'user'), f = path.join(dir, 'CFL_DB.dat');
+  let db = null;
+  try { db = fs.readFileSync(f); } catch { /* pas encore de base */ }
+  if (db && (db.length < MII_CFRA || db.toString('latin1', 0, 4) !== 'CFOG')) throw new Error(L('base de Mii d’Azahar au format inconnu', 'unknown Azahar Mii database format'));
+  return { f, db, sysId, base, dir };
+}
+const miiAt = (i) => 8 + i * 0x5c;
+const miiName = (m, o = 0x1a) => m.toString('utf16le', o, o + 20).replace(/\0.*$/s, '');
+ipcMain.handle('az:miiList', (_e, exe) => {
+  try {
+    const { db } = azMiiOpen(exe);
+    const list = [];
+    if (db) for (let i = 0; i < 100; i++) { const m = db.subarray(miiAt(i), miiAt(i) + 0x5c); if (m.readUInt32BE(0x0c)) list.push({ slot: i, name: miiName(m) || 'Mii', data: m.toString('base64') }); }
+    return { ok: true, list };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+// data = les 0x5C octets du Mii (traits modifiés par la page). Nouveau Mii (slot < 0) : identité de cette console, place libre dans la grille.
+ipcMain.handle('az:miiSave', (_e, { exe, slot, data, del }) => {
+  try {
+    if (emucfg.running(exe)) return { ok: false, error: L('Azahar est ouvert : ferme-le avant.', 'Azahar is open: close it first.') };
+    let { f, db, sysId, base, dir } = azMiiOpen(exe);
+    if (!db) {
+      fs.mkdirSync(dir, { recursive: true });
+      if (!fs.existsSync(path.join(base, 'metadata'))) fs.writeFileSync(path.join(base, 'metadata'), Buffer.alloc(16));
+      if (!fs.existsSync(path.join(dir, 'gamecoin.dat'))) fs.writeFileSync(path.join(dir, 'gamecoin.dat'), Buffer.from([0, 0x4f, 0, 0, 0x2a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xde, 0x07, 0x0c, 0x1d]));
+      db = miiDatabase('Mii', sysId); db.fill(0, 8, 8 + 0x5c);
+    }
+    const used = (skip) => { const u = new Set(); for (let i = 0; i < 100; i++) if (i !== skip && db.readUInt32BE(miiAt(i) + 0x0c)) u.add(db[miiAt(i) + 2]); return u; };
+    if (del) {
+      if (!(slot >= 0 && slot < 100)) throw new Error('Mii inconnu');
+      db.fill(0, miiAt(slot), miiAt(slot) + 0x5c);
+    } else {
+      const m = Buffer.from(String(data || ''), 'base64');
+      if (m.length !== 0x5c) throw new Error('données Mii invalides');
+      if (slot >= 0 && slot < 100 && db.readUInt32BE(miiAt(slot) + 0x0c)) {
+        db.copy(m, 0, miiAt(slot), miiAt(slot) + 0x18);   // identité d'origine gardée (version, ID, console, MAC, place)
+      } else {
+        slot = -1;
+        for (let i = 0; i < 100 && slot < 0; i++) if (!db.readUInt32BE(miiAt(i) + 0x0c)) slot = i;
+        if (slot < 0) throw new Error(L('la base de Mii est pleine (100)', 'the Mii database is full (100)'));
+        m[0] = 3; m[1] = 0; m[3] = 0x30;
+        if (sysId) sysId.copy(m, 4);
+        // Mii ID comme l'Éditeur Mii : bit 31 (Mii normal) + bit 28, puis secondes depuis 2010 / 2 ; jamais deux fois le même
+        let id = (0x90000000 | (Math.floor((Date.now() / 1000 - 1262304000) / 2) & 0x0fffffff)) >>> 0;
+        const ids = new Set(); for (let i = 0; i < 100; i++) ids.add(db.readUInt32BE(miiAt(i) + 0x0c));
+        while (ids.has(id)) id = (id + 1) >>> 0;
+        m.writeUInt32BE(id, 0x0c);
+        // adresse MAC : celle d'un Mii déjà créé sur cette console, sinon une adresse locale
+        let mac = null;
+        for (let i = 0; i < 100 && !mac; i++) if (sysId && db.readUInt32BE(miiAt(i) + 0x0c) && db.subarray(miiAt(i) + 4, miiAt(i) + 12).equals(sysId) && db.readUIntBE(miiAt(i) + 0x10, 6)) mac = db.subarray(miiAt(i) + 0x10, miiAt(i) + 0x16);
+        (mac || Buffer.from([0x02, 0x45, 0x4d, 0x47, 0x4c, 0x42])).copy(m, 0x10);
+        const u = used(slot); m[2] = 0;
+        for (let k = 0; k < 256; k++) { const p = ((k & 15) << 4) | (k >> 4); if (!u.has(p)) { m[2] = p; break; } }
+        if (!miiName(m, 0x48)) Buffer.from('Emuglob', 'utf16le').copy(m, 0x48);
+      }
+      m.copy(db, miiAt(slot));
+    }
+    miiSeal(db, 0, MII_CFRA);
+    try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch { /* copie facultative */ }
+    fs.writeFileSync(f, db);
+    embedLog(`Azahar : Mii ${del ? 'supprimé' : 'enregistré'} (case ${slot + 1})`);
+    return { ok: true, slot };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('emulang:apply', (_e, exes) => {
   const out = [];
   for (const exe of [...new Set((exes || []).filter((x) => typeof x === 'string' && x && fs.existsSync(x)))]) {
