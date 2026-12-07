@@ -37,10 +37,7 @@ Windows 10 / 11 · 64 bits · en français et en anglais · [Télécharger](../.
 - L'émulateur s'ouvre **dans** la fenêtre d'Emuglob, avec une barre en jeu : volume, réglages rapides (Dolphin, PCSX2, Azahar), contrôles, succès, relancer.
 - Plein écran **F11** : seulement l'image du jeu.
 - **Écrans DS / 3DS** : disposition changeable en jeu (bouton Écrans ou F8).
-- Écran de chargement animé : la cartouche ou le disque entre dans une console assortie.
 - Temps de jeu et statistiques dans ton profil, Rich Presence Discord.
-
-<img src="docs/chargement.jpg" width="360" alt="Écran de chargement">
 
 ### RetroAchievements
 - **Pop-ups Emuglob** au-dessus du jeu quand tu débloques un succès, les mêmes pour tous les émulateurs (par défaut). Tu peux revenir aux notifications de base de chaque émulateur dans Paramètres, RetroAchievements.

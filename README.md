@@ -37,10 +37,7 @@ Windows 10 / 11 · 64-bit · English and French · [Download](../../releases/lat
 - The emulator opens **inside** the Emuglob window, with an in-game bar: volume, quick settings (Dolphin, PCSX2, Azahar), controls, achievements, restart.
 - **F11** full screen: only the game is shown.
 - **DS / 3DS screens**: switch the layout in game (Screens button or F8).
-- Animated loading screen: the cartridge or disc slides into a matching console.
 - Play time and stats in your profile, Discord Rich Presence.
-
-<img src="docs/chargement.jpg" width="360" alt="Loading screen">
 
 ### RetroAchievements
 - **Emuglob pop-ups** over the game when you unlock an achievement, the same for every emulator (default). You can switch back to each emulator's own notifications in Settings, RetroAchievements.
