@@ -3160,12 +3160,16 @@ async function rescanFolders(silent) {
   let added = 0, moved = 0, removed = 0, waiting = false;
   try {
     const exts = SCAN_EXTS();
-    const found = new Set(), present = [];
+    const found = new Set(), present = [], bad = new Set();
     for (const dir of cfg.folders || []) {
       const res = await api.scanPath(dir, exts);
       if (res.missing) continue;   // dossier absent (disque débranché) : on ne touche à rien
       present.push(dir); keepScanned(res.files).forEach((p) => found.add(p));
+      (res.rejected || []).forEach((p) => bad.add(p));
     }
+    // ajoutés avant le contrôle des en-têtes mais pas des jeux (readme, BIOS, ISO patchée d'un subset…) : retirés s'ils n'ont jamais été lancés
+    const junk = cfg.games.filter((g) => bad.has(g.path) && !g.favorite && !(g.playSeconds > 0) && !g.playCount);
+    if (junk.length) { const j = new Set(junk); cfg.games = cfg.games.filter((g) => !j.has(g)); removed += junk.length; }
     const known = new Set(cfg.games.map((g) => g.path));
     let fresh = [...found].filter((p) => !known.has(p));
     if (fresh.length) {   // copie / extraction en cours : on attend qu'elle soit finie (sinon empreinte et identification faussées)
@@ -3184,7 +3188,7 @@ async function rescanFolders(silent) {
     // fichier supprimé d'un dossier surveillé : retiré s'il n'a jamais été joué, sinon gardé grisé (temps de jeu conservé)
     const drop = new Set(lost.filter((g) => !g.favorite && !(g.playSeconds > 0) && !g.playCount));
     lost.forEach((g) => { if (!drop.has(g)) g.missing = true; });
-    if (drop.size) { cfg.games = cfg.games.filter((g) => !drop.has(g)); removed = drop.size; }
+    if (drop.size) { cfg.games = cfg.games.filter((g) => !drop.has(g)); removed += drop.size; }
     if (added || moved || removed || lost.length) {
       if (added) await identifyDiscs();
       save(); render();
@@ -3691,7 +3695,8 @@ async function scan() {
   found.forEach((p) => cfg.games.push(makeGame(p)));
   await identifyDiscs(); save(); render(); autoMatch(); findThumbs();
   const sk = Object.entries(res.skipped || {}).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([e, n]) => `${e} ×${n}`).join(', ');
-  toast(`${found.length} jeu(x) ajouté(s).` + (sk ? ` Gros fichiers ignorés (extension inconnue) : ${sk}.` : ''));
+  const nb = (res.rejected || []).length;
+  toast(`${found.length} jeu(x) ajouté(s).` + (nb ? ` ${nb} fichier(s) ignoré(s) : pas des jeux.` : '') + (sk ? ` Gros fichiers ignorés (extension inconnue) : ${sk}.` : ''));
 }
 
 /* ---------- dialogues ---------- */

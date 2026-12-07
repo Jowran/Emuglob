@@ -280,9 +280,91 @@ ipcMain.handle('dialog:cover', (_e, id) => pickImage(L('Choisir une jaquette', '
 ipcMain.handle('dialog:wallpaper', () => pickImage(L("Choisir un fond d'écran", 'Choose a wallpaper'), 'wallpaper'));
 
 const SKIP_NAME = /^[~.]|\.(part|partial|crdownload|download|tmp|temp|!ut|!qb|aria2)$|\[\s*subset\s*-/i;
+// vrai jeu ? (en-têtes / signatures, taille, texte) : évite d'ajouter readme, BIOS, sauvegardes renommées, fichiers vides…
+// false seulement quand on est sûr que ce n'est pas un jeu ; formats sans signature fiable : contrôles de base seulement
+const BIOS_NAME = /(^|[\s_.(\[-])bios([\s_.)\]-]|\d|$)|^scph[-_ ]?\d|^(dc_(boot|flash)|bios7|bios9|firmware|syscard\d?|sega_10[01]|mpr-\d+|neocdz?|kick\d+|7800 ?bios|5200|lynxboot|gb_?bios|gbc_?bios|sgb_?boot|disksys|pm_?bios|bs-x|keys|prod\.keys|title\.keys|aes_keys)\b/i;
+const TEXT_OK = new Set(['.cue', '.gdi', '.ccd', '.hex', '.m3u']);
+const romCache = new Map();
+function looksLikeGame(p, ext) {
+  let st; try { st = fs.statSync(p); } catch { return false; }
+  const key = p + '|' + st.size + '|' + st.mtimeMs, hit = romCache.get(key);
+  if (hit !== undefined) return hit;
+  const ok = checkRom(p, ext, st.size);
+  romCache.set(key, ok);
+  return ok;
+}
+function checkRom(p, ext, size) {
+  const name = path.basename(p, ext);
+  if (BIOS_NAME.test(name) || /\bsubset\b/i.test(name) || /^(read ?me|lisez[- ]?moi|license|licence|changelog|notes?)$/i.test(name)) return false;
+  if (size < (TEXT_OK.has(ext) ? 10 : 512)) return false;
+  let b = Buffer.alloc(0);
+  try {
+    const fd = fs.openSync(p, 'r');
+    try { b = Buffer.alloc(Math.min(size, 0x9400)); fs.readSync(fd, b, 0, b.length, 0); } finally { fs.closeSync(fd); }
+  } catch { return true; }   // illisible (verrouillé…) : on ne juge pas
+  const s = (o, t) => b.length >= o + t.length && b.toString('latin1', o, o + t.length) === t;
+  const be = (o) => (b.length >= o + 4 ? b.readUInt32BE(o) : -1);
+  if (b.every((x) => x === 0) || b.every((x) => x === 0xff)) return false;   // vide / effacé
+  const head = b.subarray(0, 1024);
+  const isText = !head.includes(0) && head.filter((x) => x === 9 || x === 10 || x === 13 || (x >= 32 && x < 127) || x >= 0xc2).length >= head.length * 0.97;
+  if (TEXT_OK.has(ext)) {
+    const t = head.toString('utf8');
+    if (!isText) return false;
+    if (ext === '.cue') return /\bFILE\b/i.test(t) && /\bTRACK\b/i.test(t);
+    if (ext === '.gdi') return /^\s*\d+\s*\r?\n\s*1\s/.test(t);
+    if (ext === '.hex') return /^:[0-9A-F]{8}/i.test(t);
+    if (ext === '.ccd') return /\[CloneCD\]/i.test(t);
+    return true;
+  }
+  if (isText) return false;   // readme, .md (markdown), .txt renommé…
+  const iso9660 = () => { const t = b.toString('latin1'); return t.includes('CD001') || t.includes('BEA01') || t.includes('NSR0'); };
+  const sega = () => /SEGA/.test(b.toString('latin1', 0x100, 0x110));
+  switch (ext) {
+    case '.nes': return s(0, 'NES\x1a');
+    case '.fds': return s(0, 'FDS\x1a') || s(1, '*NINTENDO-HVC*');
+    case '.gb': case '.gbc': {   // logo Nintendo (vérifié par la console) ou somme de l'en-tête
+      if (be(0x104) === 0xceed6666) return true;
+      let c = 0; for (let i = 0x134; i <= 0x14c && i < b.length; i++) c = (c - b[i] - 1) & 0xff;
+      return b.length > 0x14d && c === b[0x14d];
+    }
+    case '.gba': return b[0xb2] === 0x96 || b[3] === 0xea;
+    case '.nds': case '.dsi': {
+      if (b.length < 0x160) return false;
+      if (b.readUInt16LE(0x15c) === 0xcf56) return true;
+      let c = 0xffff;
+      for (let i = 0; i < 0x15e; i++) { c ^= b[i]; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xa001 : c >>> 1; }
+      return c === b.readUInt16LE(0x15e);
+    }
+    case '.z64': case '.n64': case '.v64': return [0x80371240, 0x37804012, 0x40123780, 0x80270740].includes(be(0)) || [0x80, 0x37, 0x40].includes(b[0]);
+    case '.3ds': case '.cci': case '.cxi': case '.cia': case '.3dsx':   // fichiers 3DS souvent mal nommés (CXI ou 3DSX en .cci…)
+      return s(0x100, 'NCSD') || s(0x100, 'NCCH') || s(0, '3DSX') || b.readUInt32LE(0) === 0x2020;
+    case '.rvz': return s(0, 'RVZ\x01');
+    case '.wia': return s(0, 'WIA\x01');
+    case '.wbfs': return s(0, 'WBFS');
+    case '.gcz': return b.readUInt32LE(0) === 0xb10bc001;
+    case '.gcm': return be(0x1c) === 0xc2339f3d;
+    case '.iso': return be(0x18) === 0x5d1c9ea3 || be(0x1c) === 0xc2339f3d || iso9660();
+    case '.cso': return s(0, 'CISO') || s(0, 'ZISO');
+    case '.pbp': return s(0, '\0PBP');
+    case '.chd': return s(0, 'MComprHD');
+    case '.wad': return be(0) === 0x20 && (s(4, 'Is\0\0') || s(4, 'ib\0\0') || s(4, 'Bk\0\0'));
+    case '.xci': case '.xcz': return s(0x100, 'HEAD');
+    case '.nsp': case '.nsz': return s(0, 'PFS0');
+    case '.wux': return s(0, 'WUX0');
+    case '.rpx': return s(0, '\x7fELF');
+    case '.wasm': return s(0, '\0asm');
+    case '.lnx': return s(0, 'LYNX') || size % 1024 === 0;
+    case '.a78': return s(1, 'ATARI7800') || size % 1024 === 0 || size % 1024 === 128;
+    case '.zip': return s(0, 'PK\x03\x04');
+    case '.md': case '.gen': return sega() || size % 1024 === 0;
+    case '.bin': case '.img': return sega() || iso9660() || size % 1024 === 0 || size % 2352 === 0 || size % 2048 === 0;
+    default: return true;
+  }
+}
 function scanDir(dir, wanted) {
   const files = [];
   const skipped = {};
+  const rejected = [];   // extension de jeu mais pas un jeu (texte, BIOS, en-tête invalide…)
   const rpxDirs = new Set();   // Wii U extrait : un seul .rpx par jeu (celui du dossier code\)   // gros fichiers (50 Mo et +) dont l'extension n'est pas reconnue : peut-être des jeux
   const walk = (d) => {
     let entries = [];
@@ -293,19 +375,19 @@ function scanDir(dir, wanted) {
       const ext = path.extname(e.name).toLowerCase();
       if (SKIP_NAME.test(e.name)) continue;   // fichier temporaire / caché, ISO patchée d'un subset (lancée depuis le jeu de base)
       if (ext === '.rpx') { if (wanted.has(ext) && path.basename(d).toLowerCase() === 'code' && !rpxDirs.has(d)) { rpxDirs.add(d); files.push(p); } continue; }
-      if (wanted.has(ext)) files.push(p);
+      if (wanted.has(ext)) { if (looksLikeGame(p, ext)) files.push(p); else rejected.push(p); }
       else { try { if (fs.statSync(p).size >= 50 * 1024 * 1024) skipped[ext || '(sans extension)'] = (skipped[ext || '(sans extension)'] || 0) + 1; } catch { /* ignoré */ } }
     }
   };
   walk(dir);
-  return { files, skipped };
+  return { files, skipped, rejected };
 }
 ipcMain.handle('scan:folder', async (_e, extensions) => {
   const r = await dialog.showOpenDialog(win, { title: L('Dossier de ROMs', 'ROM folder'), properties: ['openDirectory'] });
   if (r.canceled) return { files: [], skipped: {}, dir: '' };
   return { ...scanDir(r.filePaths[0], new Set(extensions)), dir: r.filePaths[0] };
 });
-ipcMain.handle('scan:path', (_e, { dir, extensions }) => (fs.existsSync(dir) ? scanDir(dir, new Set(extensions)) : { files: [], skipped: {}, missing: true }));
+ipcMain.handle('scan:path', (_e, { dir, extensions }) => (fs.existsSync(dir) ? scanDir(dir, new Set(extensions)) : { files: [], skipped: {}, rejected: [], missing: true }));
 // fichiers prêts : taille stable et plus verrouillés en écriture (copie / extraction / téléchargement terminés)
 ipcMain.handle('files:ready', async (_e, paths) => {
   const size = async (p) => { try { return (await fs.promises.stat(p)).size; } catch { return -1; } };
