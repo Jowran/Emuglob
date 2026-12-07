@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Emuglob</title>
 <script src="i18n.js"></script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://studio.mii.nintendo.com https://media.retroachievements.org https://static.retroachievements.org https://retroachievements.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://studio.mii.nintendo.com https://mii-studio.akamaized.net https://media.retroachievements.org https://static.retroachievements.org https://retroachievements.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <style>
   :root { --t:clamp(110px,9vw,150px); --T:clamp(200px,17.3vw,290px); --muted:#b9b4d4; --glass:rgba(24,18,48,.6); --glow:rgba(95,180,255,.75); }
   * { box-sizing:border-box; }
@@ -219,7 +219,7 @@
   #mi-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
   #mi-tabs button { padding:5px 10px; font-size:12px; }
   #mi-tabs button.on { background:#5b46d6; color:#fff; }
-  #mi-ctl { display:grid; gap:2px 12px; max-height:46vh; overflow:auto; }
+  #mi-ctl { display:grid; gap:2px 12px; max-height:52vh; overflow:auto; }
   #mi-ctl .mrow { display:flex; align-items:center; gap:10px; }
   #mi-ctl .mrow span { width:140px; font-size:12px; color:var(--muted); flex:none; }
   #mi-ctl .mrow input[type=range] { flex:1; padding:0; accent-color:#8f7dff; }
@@ -227,6 +227,11 @@
   #mi-ctl .sw { display:flex; gap:4px; flex-wrap:wrap; flex:1; }
   #mi-ctl .sw i { width:22px; height:22px; border-radius:6px; cursor:pointer; border:2px solid transparent; }
   #mi-ctl .sw i.on { border-color:#fff; box-shadow:0 0 0 1px #000; }
+  #mi-ctl .mlab { font-size:12px; color:var(--muted); margin-top:6px; }
+  #mi-ctl .mgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(50px, 1fr)); gap:6px; margin:4px 0 10px; }
+  #mi-ctl .mgrid i { aspect-ratio:1; border-radius:10px; background:rgba(255,255,255,.9); display:flex; align-items:center; justify-content:center; font-style:normal; font-size:12px; color:#555; cursor:pointer; border:2px solid transparent; overflow:hidden; }
+  #mi-ctl .mgrid i.on { border-color:#8f7dff; box-shadow:0 0 0 2px #8f7dff; }
+  #mi-ctl .mgrid img { width:100%; height:100%; object-fit:contain; }
   body[data-th=wii] #mi-list button.on, body[data-th=wii] #mi-tabs button.on { background:#2fb4e8; }
   #dlg-ctl { width:min(1400px, 96vw); }
   #c-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 12px; }
@@ -4983,6 +4988,15 @@ function miiStudioUrl(b, type = 'all_body', width = 270) {
   return `https://studio.mii.nintendo.com/miis/image.png?data=${out.map((x) => x.toString(16).padStart(2, '0')).join('')}&type=${type}&width=${width}&expression=normal&bgColor=FFFFFF00`;
 }
 const MII_BLANK = 'AwAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAAAhAQJoRBgmNEYUgRIXaA0AACkAUkhQAAAAAAAAAAAAAAAAAAAAAAAAAAA=';   // Mii par défaut de la 3DS (modèle vide)
+// choix en vignettes : chemin de l'icône Mii Studio pour la valeur v (couleurs actuelles du Mii), comme mii-js
+const MII_GRID = {
+  face: (g, v) => `face/${v}/${g('wrinkle')}/${g('makeup')}/${g('skin')}`, wrinkle: (g, v) => `face/${g('face')}/${v}/${g('makeup')}/${g('skin')}`,
+  makeup: (g, v) => `face/${g('face')}/${g('wrinkle')}/${v}/${g('skin')}`,
+  hair: (g, v) => (v === 34 || v === 57 ? `hair/${v}/${g('face')}/${g('fav')}` : `${g('hairFlip') ? 'hairflip' : 'hair'}/${v}/${g('face')}/${g('hairCol') || 8}`),
+  eye: (g, v) => `eye/${v}/${g('eyeCol') + 8}`, brow: (g, v) => `eyebrow/${v}/${g('browCol') || 8}`, nose: (g, v) => `nose/${v}/${g('skin')}`,
+  mouth: (g, v) => `mouth/${v}/${g('mouthCol') < 4 ? g('mouthCol') + 19 : 0}`, must: (g, v) => `mustache/${v}/${g('beardCol') || 8}`,
+  beard: (g, v) => `beard/${v}/${g('face')}/${g('beardCol') || 8}`, glass: (g, v) => `glass/${v}/${g('glassCol') === 0 ? 8 : g('glassCol') < 6 ? g('glassCol') + 13 : 0}`,
+};
 async function openMiiEditor() {
   const az = cfg.emulators.find((e) => e.id === 'azahar');
   if (!az || !az.exe) { toast("Règle d'abord Azahar (Paramètres, Installation)."); return openInstall('azahar'); }
@@ -5005,9 +5019,19 @@ async function openMiiEditor() {
   };
   const ctl = () => {
     $('#mi-tabs').innerHTML = MII_TABS.map(([t], i) => `<button class="${i === tab ? 'on' : ''}" data-t="${i}">${esc(t)}</button>`).join('');
-    $('#mi-ctl').innerHTML = MII_TABS[tab][1].map(([k, lab, max]) => MII_PAL[k]
+    const rank = ([k]) => (MII_PAL[k] ? 0 : MII_GRID[k] ? 2 : 1);   // couleurs, curseurs, puis les grilles de choix (longues)
+    $('#mi-ctl').innerHTML = [...MII_TABS[tab][1]].sort((a, b) => rank(a) - rank(b)).map(([k, lab, max]) => MII_GRID[k]
+      ? `<div class="mlab">${esc(lab)}</div><div class="mgrid" data-k="${k}">${Array.from({ length: max + 1 }, (_, i) => `<i data-k="${k}" data-v="${i}" class="${miiGet(cur.b, k) === i ? 'on' : ''}">${i}</i>`).join('')}</div>`
+      : MII_PAL[k]
       ? `<div class="mrow"><span>${esc(lab)}</span><div class="sw">${MII_PAL[k].map((c, i) => `<i data-k="${k}" data-v="${i}" class="${miiGet(cur.b, k) === i ? 'on' : ''}" style="background:${c}"></i>`).join('')}</div></div>`
       : `<div class="mrow"><span>${esc(lab)}</span><input type="range" min="0" max="${max}" value="${Math.min(max, miiGet(cur.b, k))}" data-k="${k}"><b>${miiGet(cur.b, k)}</b></div>`).join('');
+    // vignettes officielles (en ligne) ; hors ligne, les numéros restent
+    if (!navigator.onLine) return;
+    const g = (k) => miiGet(cur.b, k), cells = [...$('#mi-ctl').querySelectorAll('.mgrid i')], seq = ctl.seq = (ctl.seq || 0) + 1;
+    api.miiAssets(cells.map((c) => MII_GRID[c.dataset.k](g, +c.dataset.v))).then((urls) => {
+      if (seq !== ctl.seq) return;
+      cells.forEach((c, i) => { const im = new Image(); im.loading = 'lazy'; im.alt = ''; im.onload = () => { c.textContent = ''; c.append(im); }; im.src = urls[i]; });
+    });
   };
   const pick = (m) => {
     cur = m;
@@ -5026,7 +5050,12 @@ async function openMiiEditor() {
   $('#mi-new').onclick = () => { const b = fresh(); new Uint8Array(Uint16Array.from('Mii', (c) => c.charCodeAt(0)).buffer).forEach((v, i) => { b[0x1a + i] = v; }); pick({ slot: -1, b }); $('#mi-name').focus(); };
   $('#mi-tabs').onclick = (e) => { const x = e.target.closest('button'); if (x) { tab = +x.dataset.t; ctl(); } };
   $('#mi-ctl').oninput = (e) => { const x = e.target; if (!x.dataset.k) return; miiSet(cur.b, x.dataset.k, +x.value); x.nextElementSibling.textContent = x.value; draw(); };
-  $('#mi-ctl').onclick = (e) => { const x = e.target.closest('i[data-k]'); if (!x) return; miiSet(cur.b, x.dataset.k, +x.dataset.v); ctl(); draw(); };
+  $('#mi-ctl').onclick = (e) => {
+    const x = e.target.closest('i[data-k]'); if (!x) return;
+    miiSet(cur.b, x.dataset.k, +x.dataset.v);
+    if (MII_GRID[x.dataset.k]) { x.parentElement.querySelectorAll('i.on').forEach((y) => y.classList.remove('on')); x.classList.add('on'); } else { const st = $('#mi-ctl').scrollTop; ctl(); $('#mi-ctl').scrollTop = st; }
+    draw();
+  };
   $('#mi-name').oninput = () => { const n = $('#mi-name').value.slice(0, 10); cur.b.fill(0, 0x1a, 0x2e); for (let i = 0; i < n.length; i++) { const c = n.charCodeAt(i); cur.b[0x1a + 2 * i] = c & 255; cur.b[0x1b + 2 * i] = c >> 8; } };
   const b64 = (b) => btoa(String.fromCharCode(...b));
   $('#mi-save').onclick = async () => {

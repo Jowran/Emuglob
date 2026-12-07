@@ -880,6 +880,11 @@ ipcMain.handle('az:miiSave', (_e, { exe, slot, data, del }) => {
     return { ok: true, slot };
   } catch (e) { return { ok: false, error: e.message }; }
 });
+// icônes des pièces Mii (service Mii Studio de Nintendo) : chemin « hair/33/0/8 » → URL (empreinte MD5 du chemin, comme mii-js)
+ipcMain.handle('mii:assets', (_e, paths) => (Array.isArray(paths) ? paths : []).map((p) => {
+  const h = crypto.createHash('md5').update(String(p)).digest('hex');
+  return `https://mii-studio.akamaized.net/editor/1/webp/1024/${h[0]}/${h[1]}/${h[2]}/${h.slice(3, 12)}.webp`;
+}));
 ipcMain.handle('emulang:apply', (_e, exes) => {
   const out = [];
   for (const exe of [...new Set((exes || []).filter((x) => typeof x === 'string' && x && fs.existsSync(x)))]) {
