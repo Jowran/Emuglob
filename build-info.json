@@ -1,15 +1,17 @@
 {
- "built": "2026-12-07T03:29:48Z",
+ "built": "2026-12-07T09:29:53Z",
  "sha256": {
+  "achpop.js": "8b738da545ed9f3a9380a354ee8ad8b3c17fca8d939b27a015e7b4b707db7a9b",
   "discid.js": "65cca6260dcb4b0fa0f1575f6fd739a3b5c261cca3bd96bbae9a92c561250b7f",
   "discord.js": "2f4c2026480238e527b72fffbfe07f3cb8abc7a3e7acc299944e478f24505d5a",
-  "emucfg.js": "3c3d152658f130bd4fe7f96bfc8690702f2bea5c16a072c0eef14bdb0566b9d2",
+  "emucfg.js": "c6e39a717cd851e9ac18d7003959da6faf52c40c68096933eb3a228e6cdeb56e",
   "emulang.js": "a2861937428ed6283e062c9d40dbe5d4291c3c9b4ddbf1eb09b8e2620c6cd022",
-  "i18n.js": "663507a353baeca40d1df7e84cff64ab79beee7d250149bc329d5336f086c591",
-  "index.html": "7dbac5ebef058cda6e24b3ad6c21db5e3abf8f49508cf0234b7e56ed7f22c64f",
-  "main.js": "f59f0729da56231f9a4f9037941b61edc17b44e4b0941a856c2eb1c98ba0a4c7",
-  "package.json": "813b4c5a3a23f7ed69412a404fcb9b3ff2d938ec045f37862f7388f0b2c80695",
-  "preload.js": "34588701852751599b5aed3a975b9d34f8edc8eb3161138ac11cbbe0ad0e8a59",
+  "i18n.js": "553194b8c5d8acc09ec6d306f2cf426c074c2a0c5c5af818f69b24c0b77c6dd5",
+  "index.html": "68aea031c856dfc9c2983ac3a0ef6ed4b60fdb852970cd18f86fce2b2477dc0d",
+  "main.js": "a249cc92155a62be6a2e2f0e6835e2db57ba94a50d37a752e3aa0e21dff57a44",
+  "miiconv.js": "3ce2e08796459fcae63e800b9ce13b43f27959457846deee71647dc8383a107b",
+  "package.json": "642fed1aaf49578e9cc8370fd6dc26256e0a0da2ee1f487c856b2d9d5390c2be",
+  "preload.js": "e8283ac7ac6e667cf0eafc38cae96125aefcfd83cd3f2e362ea6cf361200b499",
   "romhash.js": "0e2b2d8f3e1e8ee253ab9dcaa1bc9f1dd95bc5f0f910daa6e4e33aa9b6c5d7bb",
   "saves.js": "a8ebf61e55965d2f59659b66d0269db4ccbcf9cbc107419b2d7b9db92b44782e",
   "tools/7za-LICENSE.txt": "32528769744dd3765216a3fc471d909b44fbfbde7359c223f78fb4958e6125a6",
@@ -18,6 +20,7 @@
   "tools/apply-update.js": "352f897507081482d71dbe0e057e51da95bcc935aa96dcd634aa45797ad4c8ff",
   "tools/fake-embed.js": "c7e055589c611af7b4cd9366a0ea8616f7fe900c61cb687fdc506badaa3d0a0d",
   "tools/make-build-info.js": "b1bf6df664768a310b8b8f235df56c757440f76c0df06c8958ccb08a494de842",
+  "tools/miijs-LICENSE.txt": "d22f7c46c781b937cebfa467d8c6b9ff344ea1bc51f08f767039466a2f2d6ec4",
   "tools/xdelta3-LICENSE.txt": "b4e648224e005c575bc9aa3323d1e8b8c36732d6c0eb09e68ead70b0e804b995",
   "tools/xdelta3.exe": "6855c01cf4a1662ba421e6f95370cf9afa2b3ab6c148473c63efe60d634dfb9a"
  }

@@ -280,9 +280,91 @@ ipcMain.handle('dialog:cover', (_e, id) => pickImage(L('Choisir une jaquette', '
 ipcMain.handle('dialog:wallpaper', () => pickImage(L("Choisir un fond d'écran", 'Choose a wallpaper'), 'wallpaper'));
 
 const SKIP_NAME = /^[~.]|\.(part|partial|crdownload|download|tmp|temp|!ut|!qb|aria2)$|\[\s*subset\s*-/i;
+// vrai jeu ? (en-têtes / signatures, taille, texte) : évite d'ajouter readme, BIOS, sauvegardes renommées, fichiers vides…
+// false seulement quand on est sûr que ce n'est pas un jeu ; formats sans signature fiable : contrôles de base seulement
+const BIOS_NAME = /(^|[\s_.(\[-])bios([\s_.)\]-]|\d|$)|^scph[-_ ]?\d|^(dc_(boot|flash)|bios7|bios9|firmware|syscard\d?|sega_10[01]|mpr-\d+|neocdz?|kick\d+|7800 ?bios|5200|lynxboot|gb_?bios|gbc_?bios|sgb_?boot|disksys|pm_?bios|bs-x|keys|prod\.keys|title\.keys|aes_keys)\b/i;
+const TEXT_OK = new Set(['.cue', '.gdi', '.ccd', '.hex', '.m3u']);
+const romCache = new Map();
+function looksLikeGame(p, ext) {
+  let st; try { st = fs.statSync(p); } catch { return false; }
+  const key = p + '|' + st.size + '|' + st.mtimeMs, hit = romCache.get(key);
+  if (hit !== undefined) return hit;
+  const ok = checkRom(p, ext, st.size);
+  romCache.set(key, ok);
+  return ok;
+}
+function checkRom(p, ext, size) {
+  const name = path.basename(p, ext);
+  if (BIOS_NAME.test(name) || /\bsubset\b/i.test(name) || /^(read ?me|lisez[- ]?moi|license|licence|changelog|notes?)$/i.test(name)) return false;
+  if (size < (TEXT_OK.has(ext) ? 10 : 512)) return false;
+  let b = Buffer.alloc(0);
+  try {
+    const fd = fs.openSync(p, 'r');
+    try { b = Buffer.alloc(Math.min(size, 0x9400)); fs.readSync(fd, b, 0, b.length, 0); } finally { fs.closeSync(fd); }
+  } catch { return true; }   // illisible (verrouillé…) : on ne juge pas
+  const s = (o, t) => b.length >= o + t.length && b.toString('latin1', o, o + t.length) === t;
+  const be = (o) => (b.length >= o + 4 ? b.readUInt32BE(o) : -1);
+  if (b.every((x) => x === 0) || b.every((x) => x === 0xff)) return false;   // vide / effacé
+  const head = b.subarray(0, 1024);
+  const isText = !head.includes(0) && head.filter((x) => x === 9 || x === 10 || x === 13 || (x >= 32 && x < 127) || x >= 0xc2).length >= head.length * 0.97;
+  if (TEXT_OK.has(ext)) {
+    const t = head.toString('utf8');
+    if (!isText) return false;
+    if (ext === '.cue') return /\bFILE\b/i.test(t) && /\bTRACK\b/i.test(t);
+    if (ext === '.gdi') return /^\s*\d+\s*\r?\n\s*1\s/.test(t);
+    if (ext === '.hex') return /^:[0-9A-F]{8}/i.test(t);
+    if (ext === '.ccd') return /\[CloneCD\]/i.test(t);
+    return true;
+  }
+  if (isText) return false;   // readme, .md (markdown), .txt renommé…
+  const iso9660 = () => { const t = b.toString('latin1'); return t.includes('CD001') || t.includes('BEA01') || t.includes('NSR0'); };
+  const sega = () => /SEGA/.test(b.toString('latin1', 0x100, 0x110));
+  switch (ext) {
+    case '.nes': return s(0, 'NES\x1a');
+    case '.fds': return s(0, 'FDS\x1a') || s(1, '*NINTENDO-HVC*');
+    case '.gb': case '.gbc': {   // logo Nintendo (vérifié par la console) ou somme de l'en-tête
+      if (be(0x104) === 0xceed6666) return true;
+      let c = 0; for (let i = 0x134; i <= 0x14c && i < b.length; i++) c = (c - b[i] - 1) & 0xff;
+      return b.length > 0x14d && c === b[0x14d];
+    }
+    case '.gba': return b[0xb2] === 0x96 || b[3] === 0xea;
+    case '.nds': case '.dsi': {
+      if (b.length < 0x160) return false;
+      if (b.readUInt16LE(0x15c) === 0xcf56) return true;
+      let c = 0xffff;
+      for (let i = 0; i < 0x15e; i++) { c ^= b[i]; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xa001 : c >>> 1; }
+      return c === b.readUInt16LE(0x15e);
+    }
+    case '.z64': case '.n64': case '.v64': return [0x80371240, 0x37804012, 0x40123780, 0x80270740].includes(be(0)) || [0x80, 0x37, 0x40].includes(b[0]);
+    case '.3ds': case '.cci': case '.cxi': case '.cia': case '.3dsx':   // fichiers 3DS souvent mal nommés (CXI ou 3DSX en .cci…)
+      return s(0x100, 'NCSD') || s(0x100, 'NCCH') || s(0, '3DSX') || b.readUInt32LE(0) === 0x2020;
+    case '.rvz': return s(0, 'RVZ\x01');
+    case '.wia': return s(0, 'WIA\x01');
+    case '.wbfs': return s(0, 'WBFS');
+    case '.gcz': return b.readUInt32LE(0) === 0xb10bc001;
+    case '.gcm': return be(0x1c) === 0xc2339f3d;
+    case '.iso': return be(0x18) === 0x5d1c9ea3 || be(0x1c) === 0xc2339f3d || iso9660();
+    case '.cso': return s(0, 'CISO') || s(0, 'ZISO');
+    case '.pbp': return s(0, '\0PBP');
+    case '.chd': return s(0, 'MComprHD');
+    case '.wad': return be(0) === 0x20 && (s(4, 'Is\0\0') || s(4, 'ib\0\0') || s(4, 'Bk\0\0'));
+    case '.xci': case '.xcz': return s(0x100, 'HEAD');
+    case '.nsp': case '.nsz': return s(0, 'PFS0');
+    case '.wux': return s(0, 'WUX0');
+    case '.rpx': return s(0, '\x7fELF');
+    case '.wasm': return s(0, '\0asm');
+    case '.lnx': return s(0, 'LYNX') || size % 1024 === 0;
+    case '.a78': return s(1, 'ATARI7800') || size % 1024 === 0 || size % 1024 === 128;
+    case '.zip': return s(0, 'PK\x03\x04');
+    case '.md': case '.gen': return sega() || size % 1024 === 0;
+    case '.bin': case '.img': return sega() || iso9660() || size % 1024 === 0 || size % 2352 === 0 || size % 2048 === 0;
+    default: return true;
+  }
+}
 function scanDir(dir, wanted) {
   const files = [];
   const skipped = {};
+  const rejected = [];   // extension de jeu mais pas un jeu (texte, BIOS, en-tête invalide…)
   const rpxDirs = new Set();   // Wii U extrait : un seul .rpx par jeu (celui du dossier code\)   // gros fichiers (50 Mo et +) dont l'extension n'est pas reconnue : peut-être des jeux
   const walk = (d) => {
     let entries = [];
@@ -293,19 +375,19 @@ function scanDir(dir, wanted) {
       const ext = path.extname(e.name).toLowerCase();
       if (SKIP_NAME.test(e.name)) continue;   // fichier temporaire / caché, ISO patchée d'un subset (lancée depuis le jeu de base)
       if (ext === '.rpx') { if (wanted.has(ext) && path.basename(d).toLowerCase() === 'code' && !rpxDirs.has(d)) { rpxDirs.add(d); files.push(p); } continue; }
-      if (wanted.has(ext)) files.push(p);
+      if (wanted.has(ext)) { if (looksLikeGame(p, ext)) files.push(p); else rejected.push(p); }
       else { try { if (fs.statSync(p).size >= 50 * 1024 * 1024) skipped[ext || '(sans extension)'] = (skipped[ext || '(sans extension)'] || 0) + 1; } catch { /* ignoré */ } }
     }
   };
   walk(dir);
-  return { files, skipped };
+  return { files, skipped, rejected };
 }
 ipcMain.handle('scan:folder', async (_e, extensions) => {
   const r = await dialog.showOpenDialog(win, { title: L('Dossier de ROMs', 'ROM folder'), properties: ['openDirectory'] });
   if (r.canceled) return { files: [], skipped: {}, dir: '' };
   return { ...scanDir(r.filePaths[0], new Set(extensions)), dir: r.filePaths[0] };
 });
-ipcMain.handle('scan:path', (_e, { dir, extensions }) => (fs.existsSync(dir) ? scanDir(dir, new Set(extensions)) : { files: [], skipped: {}, missing: true }));
+ipcMain.handle('scan:path', (_e, { dir, extensions }) => (fs.existsSync(dir) ? scanDir(dir, new Set(extensions)) : { files: [], skipped: {}, rejected: [], missing: true }));
 // fichiers prêts : taille stable et plus verrouillés en écriture (copie / extraction / téléchargement terminés)
 ipcMain.handle('files:ready', async (_e, paths) => {
   const size = async (p) => { try { return (await fs.promises.stat(p)).size; } catch { return -1; } };
@@ -544,6 +626,116 @@ function moveCover(r) {
   const b = coverBounds(r), o = cover.getBounds();
   if (b.x !== o.x || b.y !== o.y || b.width !== o.width || b.height !== o.height) cover.setBounds(b);
 }
+// ---------- pop-ups de succès Emuglob : RetroAchievements interrogé pendant le jeu, petite fenêtre transparente au-dessus du jeu ----------
+// Délai : 0 à 3 s après le déblocage (le temps que le site l'enregistre et qu'Emuglob le voie). Les notifications des émulateurs sont
+// coupées au lancement (achpop.js) ; leurs sons restent. Rien n'est affiché si le réglage est désactivé ou sans compte RA.
+const ACH_POLL = 3000, ACH_W = 560, ACH_H = 160;
+let ach = null;   // { timer, seen:Set, queue:[], busy, win, pos, acc, th, rect, embedded, ready }
+const achNativePath = () => path.join(app.getPath('userData'), 'achpop-native.json');
+function achNative(exe, on) {
+  let store = {}; try { store = JSON.parse(fs.readFileSync(achNativePath(), 'utf-8')) || {}; } catch { /* premier passage */ }
+  const res = require('./achpop').apply(exe, on, store);
+  try { fs.writeFileSync(achNativePath(), JSON.stringify(store, null, 1)); } catch { /* sans importance */ }
+  const ch = res.filter((r) => r.status !== 'ok' && r.status !== 'absent');
+  if (ch.length) embedLog('notifications de succès de l\'émulateur : ' + ch.map((r) => `${r.emu} ${r.key} = ${r.status}${r.from !== undefined ? ' (avant : ' + r.from + ')' : ''}${r.error ? ' : ' + r.error : ''}`).join(' ; '));
+}
+function achStart(opts) {
+  achStop();
+  const c = readCfg();
+  if (c.achPop === false || !c.ra || !c.ra.user || !c.ra.key) return;
+  const POS = new Set(['tr', 'tl', 'br', 'bl', 'tc']);
+  ach = { timer: null, seen: new Set(), queue: [], busy: false, win: null, first: true,
+    pos: POS.has(c.achPos) ? c.achPos : 'tr', acc: /^#[0-9a-f]{3,8}$/i.test(opts.acc || '') ? opts.acc : '', th: String(opts.th || ''), rect: opts.rect || null };
+  const me = ach;
+  const tick = async () => {
+    if (ach !== me) return;
+    try {
+      if (net.isOnline()) {
+        const r = await raCall({ endpoint: 'GetUserRecentAchievements', params: { m: 15 }, ttl: 0 });
+        if (ach !== me) return;
+        if (r.ok && Array.isArray(r.data) && !r.stale) {
+          // le plus ancien d'abord ; le premier passage note seulement ce qui était déjà débloqué avant le jeu
+          for (const a of r.data.slice().reverse()) {
+            const k = a.AchievementID + (Number(a.HardcoreMode) ? 'h' : 's');
+            if (me.seen.has(k)) continue;
+            me.seen.add(k);
+            if (!me.first) achShow(a);
+          }
+          me.first = false;
+        }
+      }
+    } catch (err) { embedLog('pop-ups de succès : ' + err.message); }
+    if (ach === me) me.timer = setTimeout(tick, ACH_POLL);
+  };
+  me.timer = setTimeout(tick, 500);
+}
+function achStop() {
+  if (!ach) return;
+  clearTimeout(ach.timer);
+  if (ach.win && !ach.win.isDestroyed()) ach.win.destroy();
+  ach = null;
+}
+async function achShow(a) {
+  const me = ach;
+  if (!me) return;
+  const hc = !!Number(a.HardcoreMode);
+  const item = { kind: 'ach', hc, title: a.Title || '', desc: a.Description || '', pts: Number(a.Points) || 0,
+    img: a.BadgeURL ? 'https://media.retroachievements.org' + a.BadgeURL : a.BadgeName ? `https://media.retroachievements.org/Badge/${a.BadgeName}.png` : '' };
+  // progression du jeu (et jeu maîtrisé quand c'est le dernier)
+  try {
+    const p = await raCall({ endpoint: 'GetGameInfoAndUserProgress', params: { g: a.GameID }, ttl: 0 });
+    if (p.ok && p.data) {
+      const total = Number(p.data.NumAchievements) || 0, got = Number(hc ? p.data.NumAwardedToUserHardcore : p.data.NumAwardedToUser) || 0;
+      Object.assign(item, { got, total });
+      if (total && got >= total) {
+        const pts = Object.values(p.data.Achievements || {}).reduce((n, x) => n + (Number(x.Points) || 0), 0);
+        me.queue.push(item);
+        item.next = { kind: 'mst', hc, title: p.data.Title || a.GameTitle || '', img: p.data.ImageIcon ? 'https://media.retroachievements.org' + p.data.ImageIcon : '',
+          desc: L(`${total} / ${total} succès · ${pts} points`, `${total} / ${total} achievements · ${pts} points`) };
+        return achNext();
+      }
+    }
+  } catch { /* sans progression */ }
+  me.queue.push(item);
+  achNext();
+}
+function achBounds() {
+  const me = ach;
+  let area;
+  if (current && current.embedded && me.rect && win && !win.isDestroyed() && win.isVisible()) area = coverBounds(me.rect);   // zone de jeu dans Emuglob
+  else { const d = win && !win.isDestroyed() && win.isVisible() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay(); area = d.bounds; }
+  const x = me.pos[1] === 'r' ? area.x + area.width - ACH_W : me.pos[1] === 'c' ? area.x + Math.round((area.width - ACH_W) / 2) : area.x;
+  const y = me.pos[0] === 'b' ? area.y + area.height - ACH_H : area.y;
+  return { x: Math.round(x), y: Math.round(y), width: ACH_W, height: ACH_H };
+}
+function achNext() {
+  const me = ach;
+  if (!me || me.busy || !me.queue.length) return;
+  me.busy = true;
+  const item = me.queue.shift();
+  if (item.next) me.queue.unshift(item.next);
+  const ms = item.kind === 'mst' ? 8000 : 5000;
+  const go = () => {
+    if (ach !== me || !me.win || me.win.isDestroyed()) return;
+    me.win.setBounds(achBounds());
+    me.win.showInactive();
+    me.win.setAlwaysOnTop(true, 'screen-saver');
+    me.win.webContents.executeJavaScript(`pop(${JSON.stringify({ ...item, next: undefined, acc: me.acc, th: me.th, pos: me.pos, ms, en: L(false, true) })})`).catch(() => {});
+    setTimeout(() => {
+      if (ach !== me) return;
+      if (!me.queue.length && me.win && !me.win.isDestroyed()) me.win.hide();
+      me.busy = false; achNext();
+    }, ms + 150);
+  };
+  if (me.win && !me.win.isDestroyed()) return go();
+  me.win = new BrowserWindow({ ...achBounds(), frame: false, transparent: true, show: false, focusable: false, skipTaskbar: true, resizable: false, movable: false,
+    minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, backgroundColor: '#00000000',
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+  me.win.setIgnoreMouseEvents(true);
+  me.win.loadFile(path.join(__dirname, 'achpop.html'));
+  me.win.webContents.once('did-finish-load', go);
+  me.win.on('closed', () => { if (ach === me) { me.win = null; me.busy = false; } });
+}
 function backToApp() {
   globalShortcut.unregister(RECOVER);
   if (win && !win.isDestroyed()) { win.show(); win.focus(); }
@@ -681,6 +873,381 @@ function azaharMii(exe) {
   fs.writeFileSync(f, miiDatabase(user || 'Mii', sysId));
   embedLog('Azahar : Mii par défaut ' + (sysId ? 'de cette console ' : '') + 'écrit (' + f + ')');
 }
+// ---------- Azahar : applis système de la 3DS (nand\title) dans la bibliothèque, et import de Mii ----------
+// Présentes seulement si l'utilisateur a mis les fichiers système de SA 3DS (Artic Setup Tool). Titres : 3dbrew « Title list ».
+// Clé = identifiant bas avec le chiffre de région remplacé par x (0 JPN, 1 USA, 2 EUR, 6 CHN, 7 KOR, 8 TWN).
+const AZ_APPS = {
+  '0002x000': ['Paramètres de la console', 'System Settings'], '0002x100': ['Téléchargement', 'Download Play'],
+  '0002x200': ["Journal d'activité", 'Activity Log'], '0002x300': ['Informations santé et sécurité', 'Health and Safety Information'],
+  '2002x300': ['Informations santé et sécurité', 'Health and Safety Information'],
+  '0002x400': ['Appareil photo Nintendo 3DS', 'Nintendo 3DS Camera'], '0002x500': ['Nintendo 3DS Sound', 'Nintendo 3DS Sound'],
+  '0002x700': ['Éditeur Mii', 'Mii Maker'], '0002x800': ['StreetPass Mii Plaza', 'StreetPass Mii Plaza'],
+  '0002x900': ['Nintendo eShop', 'Nintendo eShop'], '0002xA00': ['Transfert de données', 'System Transfer'],
+  '0002xB00': ['Nintendo Zone', 'Nintendo Zone'], '0002xD00': ['Face Raiders', 'Face Raiders'], '2002xD00': ['Face Raiders', 'Face Raiders'],
+  '0002xE00': ['Jeux RA', 'AR Games'],
+};
+const AZ_HOME = { '00008202': 1, '00008F02': 1, '00009802': 1, '0000A102': 1, '0000A902': 1, '0000B102': 1 };   // menu HOME (JPN, USA, EUR, CHN, KOR, TWN)
+const azRegionKey = (low) => (/^[0-9A-F]{8}$/.test(low) && '012678'.includes(low[4]) ? low.slice(0, 4) + 'x' + low.slice(5) : '');
+// contenu principal d'un titre installé : 1er enregistrement de contenu du .tmd, sinon le plus gros .app
+function azMainContent(dir) {
+  let names; try { names = fs.readdirSync(dir); } catch { return null; }
+  const tmd = names.find((n) => /\.tmd$/i.test(n));
+  if (tmd) {
+    try {
+      const b = fs.readFileSync(path.join(dir, tmd));
+      const sigLen = { 0x10000: 0x200, 0x10001: 0x100, 0x10002: 0x3C, 0x10003: 0x200, 0x10004: 0x100, 0x10005: 0x3C }[b.readUInt32BE(0)];
+      if (sigLen) {
+        const hdr = (4 + sigLen + 63) & ~63, chunks = hdr + 0xC4 + 64 * 0x24;
+        for (let i = 0; i < b.readUInt16BE(hdr + 0x9E) && chunks + i * 0x30 + 8 <= b.length; i++) {
+          if (b.readUInt16BE(chunks + i * 0x30 + 4) !== 0) continue;   // index 0 = programme principal
+          const f = names.find((n) => n.toLowerCase() === b.readUInt32BE(chunks + i * 0x30).toString(16).padStart(8, '0') + '.app');
+          if (f) return path.join(dir, f);
+        }
+      }
+    } catch { /* .tmd illisible */ }
+  }
+  const apps = names.filter((n) => /\.app$/i.test(n)).map((n) => path.join(dir, n));
+  return apps.sort((a, c) => fs.statSync(c).size - fs.statSync(a).size)[0] || null;
+}
+// icône et nom de l'appli (SMDH dans l'ExeFS du NCCH), seulement si le contenu n'est pas chiffré
+function azSmdh(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const rd = (pos, n) => { const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, pos); return b; };
+    const h = rd(0, 0x200);
+    if (h.toString('latin1', 0x100, 0x104) !== 'NCCH' || !(h[0x18F] & 4)) return null;   // 0x18F bit 2 = NoCrypto
+    const exefs = h.readUInt32LE(0x1A0) * 0x200, eh = rd(exefs, 0xA0);
+    for (let i = 0; i < 10; i++) {
+      if (eh.toString('latin1', i * 16, i * 16 + 8).replace(/\0+$/, '') !== 'icon') continue;
+      const s = rd(exefs + 0x200 + eh.readUInt32LE(i * 16 + 8), 0x36C0);
+      if (s.toString('latin1', 0, 4) !== 'SMDH') return null;
+      const title = (lang) => s.toString('utf16le', 8 + lang * 0x200, 8 + lang * 0x200 + 0x80).replace(/\0.*$/s, '').trim();
+      const px = Buffer.alloc(48 * 48 * 4);   // grande icône 48×48 RGB565, tuiles 8×8 en ordre Morton
+      const mort = (x, y) => { let m = 0; for (let k = 0; k < 3; k++) m |= ((x >> k) & 1) << (2 * k) | ((y >> k) & 1) << (2 * k + 1); return m; };
+      for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) {
+        const v = s.readUInt16LE(0x24C0 + (((y >> 3) * 6 + (x >> 3)) * 64 + mort(x & 7, y & 7)) * 2), o = (y * 48 + x) * 4;
+        px[o] = (v & 31) * 255 / 31; px[o + 1] = ((v >> 5) & 63) * 255 / 63; px[o + 2] = (v >> 11) * 255 / 31; px[o + 3] = 255;   // BGRA
+      }
+      return { fr: title(2), en: title(1), png: nativeImage.createFromBitmap(px, { width: 48, height: 48 }).resize({ width: 192, height: 192, quality: 'good' }).toPNG() };
+    }
+  } catch { /* fichier illisible */ } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* ignoré */ } }
+  return null;
+}
+ipcMain.handle('az:apps', (_e, exe) => {
+  const AZ = emucfg.adapters.AZ;
+  if (!exe || !AZ.match(exe) || !fs.existsSync(exe)) return [];
+  const root = path.join(azaharNand(AZ.file(exe)), 'title'), out = [], fr = L(true, false);
+  const each = (hi, keep) => { let lows = []; try { lows = fs.readdirSync(path.join(root, hi)); } catch { return; }
+    for (const low of lows.map((x) => x.toUpperCase())) {
+      const names = keep(low);
+      if (!names) continue;
+      const app0 = azMainContent(path.join(root, hi, low.toLowerCase(), 'content')) || azMainContent(path.join(root, hi, low, 'content'));
+      if (!app0) continue;
+      const sm = azSmdh(app0);
+      let cover = '';
+      if (sm && sm.png) { try { fs.mkdirSync(coverDir(), { recursive: true }); cover = path.join(coverDir(), `3ds-${hi}${low}.png`.toLowerCase()); fs.writeFileSync(cover, sm.png); } catch { cover = ''; } }
+      out.push({ tid: hi + low, title: (sm && (fr ? sm.fr : sm.en)) || names[fr ? 0 : 1], path: app0, cover });
+    } };
+  each('00040010', (low) => AZ_APPS[azRegionKey(low)]);
+  each('00040030', (low) => (AZ_HOME[low] ? ['Menu HOME', 'HOME Menu'] : null));
+  if (out.length) embedLog('Azahar : applis système trouvées : ' + out.map((a) => a.title).join(', '));
+  return out;
+});
+// Mii exporté ailleurs (format 3DS / Wii U « StoreData » : 0x5C octets, ou 0x60 avec CRC) ajouté à la base de Mii d'Azahar
+ipcMain.handle('az:miiImport', async (_e, exe) => {
+  const AZ = emucfg.adapters.AZ;
+  if (!exe || !AZ.match(exe)) return { ok: false, error: L("règle d'abord le chemin d'Azahar", 'set the Azahar path first') };
+  if (emucfg.running(exe)) return { ok: false, error: L('Azahar est ouvert : ferme-le avant.', 'Azahar is open: close it first.') };
+  const r = await dialog.showOpenDialog(win, { title: L('Mii à importer', 'Mii to import'), properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Mii', extensions: ['3dsmii', 'cfsd', 'ffsd', 'mii', 'bin', 'charinfo'] }, { name: L('Tous', 'All'), extensions: ['*'] }] });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  const nand = azaharNand(AZ.file(exe)), sysId = azaharSysId(nand);
+  const base = path.join(nand, 'data', '0'.repeat(32), 'extdata', '00048000', 'F000000B'), dir = path.join(base, 'user'), f = path.join(dir, 'CFL_DB.dat');
+  let db = null;
+  try { db = fs.readFileSync(f); } catch { /* pas encore de base */ }
+  if (db && (db.length < MII_CFRA || db.toString('latin1', 0, 4) !== 'CFOG')) return { ok: false, error: L('base de Mii d’Azahar au format inconnu', 'unknown Azahar Mii database format') };
+  if (!db) {   // comme azaharMii : dossier partagé créé comme Azahar le ferait, base vide
+    fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(path.join(base, 'metadata'))) fs.writeFileSync(path.join(base, 'metadata'), Buffer.alloc(16));
+    if (!fs.existsSync(path.join(dir, 'gamecoin.dat'))) fs.writeFileSync(path.join(dir, 'gamecoin.dat'), Buffer.from([0, 0x4f, 0, 0, 0x2a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xde, 0x07, 0x0c, 0x1d]));
+    db = miiDatabase('Mii', sysId); db.fill(0, 8, 8 + 0x5c); db.write('Emuglob', 8 + 0x48, 'utf16le');   // case 1 libre (auteur marqué pour être remplacée)
+  }
+  const added = [], bad = [], put = [];
+  for (const file of r.filePaths) {
+    let m; try { m = fs.readFileSync(file); } catch { bad.push(path.basename(file)); continue; }
+    if (m.length === 0x60 && crc16x(m, 0, 0x5e) !== m.readUInt16BE(0x5e)) { bad.push(path.basename(file)); continue; }
+    if ((m.length !== 0x5c && m.length !== 0x60) || m[0] !== 3 || !m.readUInt32BE(0x0c)) { bad.push(path.basename(file)); continue; }
+    m = Buffer.from(m.subarray(0, 0x5c));
+    const at = (i) => 8 + i * 0x5c;
+    // déjà dans la base (même Mii ID et même console) : on ne le duplique pas
+    let dup = false;
+    for (let i = 0; i < 100 && !dup; i++) dup = db.readUInt32BE(at(i) + 0x0c) && db.subarray(at(i) + 0x0c, at(i) + 0x10).equals(m.subarray(0x0c, 0x10)) && db.subarray(at(i) + 4, at(i) + 12).equals(m.subarray(4, 12));
+    if (dup) { put.push(m); added.push(m.toString('utf16le', 0x1a, 0x2e).replace(/\0.*$/s, '') || 'Mii'); continue; }
+    // case du Mii par défaut d'Emuglob en priorité, sinon 1re case libre
+    let slot = -1;
+    for (let i = 0; i < 100 && slot < 0; i++) if (db.readUInt32BE(at(i) + 0x0c) && db.toString('utf16le', at(i) + 0x48, at(i) + 0x48 + 14) === 'Emuglob') slot = i;
+    for (let i = 0; i < 100 && slot < 0; i++) if (!db.readUInt32BE(at(i) + 0x0c)) slot = i;
+    if (slot < 0) return { ok: false, error: L('la base de Mii est pleine (100)', 'the Mii database is full (100)') };
+    // octet 0x02 = place du Mii dans la grille de l'Éditeur Mii : deux Mii au même endroit le font planter → place libre
+    const used = new Set();
+    for (let i = 0; i < 100; i++) if (i !== slot && db.readUInt32BE(at(i) + 0x0c)) used.add(db[at(i) + 2]);
+    if (used.has(m[2])) { for (let k = 0; k < 256; k++) { const p = ((k & 15) << 4) | (k >> 4); if (!used.has(p)) { m[2] = p; break; } } }
+    m.copy(db, at(slot)); put.push(m);
+    added.push(m.toString('utf16le', 0x1a, 0x2e).replace(/\0.*$/s, '') || 'Mii');
+  }
+  if (!added.length) return { ok: false, error: L('aucun Mii 3DS / Wii U valide (fichier de 92 ou 96 octets attendu ; les QR codes ne sont pas pris en charge)', 'no valid 3DS / Wii U Mii (92 or 96-byte file expected; QR codes are not supported)') };
+  miiSeal(db, 0, MII_CFRA);
+  try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch { /* copie facultative */ }
+  fs.writeFileSync(f, db);
+  embedLog(`Azahar : Mii importé(s) : ${added.join(', ')}${bad.length ? ' ; refusés : ' + bad.join(', ') : ''}`);
+  return { ok: true, added, bad, also: miiSync(miiAll(db)) };
+});
+// ---------- éditeur Mii d'Emuglob : liste, création, modification, suppression dans la base d'Azahar ----------
+function azMiiOpen(exe) {
+  const AZ = emucfg.adapters.AZ;
+  if (!exe || !AZ.match(exe) || !fs.existsSync(exe)) throw new Error(L("règle d'abord le chemin d'Azahar", 'set the Azahar path first'));
+  const nand = azaharNand(AZ.file(exe)), sysId = azaharSysId(nand);
+  const base = path.join(nand, 'data', '0'.repeat(32), 'extdata', '00048000', 'F000000B'), dir = path.join(base, 'user'), f = path.join(dir, 'CFL_DB.dat');
+  let db = null;
+  try { db = fs.readFileSync(f); } catch { /* pas encore de base */ }
+  if (db && (db.length < MII_CFRA || db.toString('latin1', 0, 4) !== 'CFOG')) throw new Error(L('base de Mii d’Azahar au format inconnu', 'unknown Azahar Mii database format'));
+  return { f, db, sysId, base, dir };
+}
+const miiAt = (i) => 8 + i * 0x5c;
+const miiAll = (db) => { const o = []; for (let i = 0; i < 100; i++) if (db.readUInt32BE(miiAt(i) + 0x0c)) o.push(Buffer.from(db.subarray(miiAt(i), miiAt(i) + 0x5c))); return o; };   // tous les Mii d'Azahar, copiés sur Wii / Wii U
+const miiName = (m, o = 0x1a) => m.toString('utf16le', o, o + 20).replace(/\0.*$/s, '');
+ipcMain.handle('az:miiList', (_e, exe) => {
+  try {
+    const { db } = azMiiOpen(exe);
+    const list = [];
+    if (db) for (let i = 0; i < 100; i++) { const m = db.subarray(miiAt(i), miiAt(i) + 0x5c); if (m.readUInt32BE(0x0c)) list.push({ slot: i, name: miiName(m) || 'Mii', data: m.toString('base64') }); }
+    return { ok: true, list };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+// data = les 0x5C octets du Mii (traits modifiés par la page). Nouveau Mii (slot < 0) : identité de cette console, place libre dans la grille.
+ipcMain.handle('az:miiSave', (_e, { exe, slot, data, del }) => {
+  try {
+    if (emucfg.running(exe)) return { ok: false, error: L('Azahar est ouvert : ferme-le avant.', 'Azahar is open: close it first.') };
+    let { f, db, sysId, base, dir } = azMiiOpen(exe), gone = null;
+    if (!db) {
+      fs.mkdirSync(dir, { recursive: true });
+      if (!fs.existsSync(path.join(base, 'metadata'))) fs.writeFileSync(path.join(base, 'metadata'), Buffer.alloc(16));
+      if (!fs.existsSync(path.join(dir, 'gamecoin.dat'))) fs.writeFileSync(path.join(dir, 'gamecoin.dat'), Buffer.from([0, 0x4f, 0, 0, 0x2a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xde, 0x07, 0x0c, 0x1d]));
+      db = miiDatabase('Mii', sysId); db.fill(0, 8, 8 + 0x5c);
+    }
+    const used = (skip) => { const u = new Set(); for (let i = 0; i < 100; i++) if (i !== skip && db.readUInt32BE(miiAt(i) + 0x0c)) u.add(db[miiAt(i) + 2]); return u; };
+    if (del) {
+      if (!(slot >= 0 && slot < 100)) throw new Error('Mii inconnu');
+      gone = Buffer.from(db.subarray(miiAt(slot), miiAt(slot) + 0x5c));
+      db.fill(0, miiAt(slot), miiAt(slot) + 0x5c);
+    } else {
+      const m = Buffer.from(String(data || ''), 'base64');
+      if (m.length !== 0x5c) throw new Error('données Mii invalides');
+      if (slot >= 0 && slot < 100 && db.readUInt32BE(miiAt(slot) + 0x0c)) {
+        db.copy(m, 0, miiAt(slot), miiAt(slot) + 0x18);   // identité d'origine gardée (version, ID, console, MAC, place)
+      } else {
+        slot = -1;
+        for (let i = 0; i < 100 && slot < 0; i++) if (!db.readUInt32BE(miiAt(i) + 0x0c)) slot = i;
+        if (slot < 0) throw new Error(L('la base de Mii est pleine (100)', 'the Mii database is full (100)'));
+        m[0] = 3; m[1] = 0; m[3] = 0x30;
+        if (sysId) sysId.copy(m, 4);
+        // Mii ID comme l'Éditeur Mii : bit 31 (Mii normal) + bit 28, puis secondes depuis 2010 / 2 ; jamais deux fois le même
+        let id = (0x90000000 | (Math.floor((Date.now() / 1000 - 1262304000) / 2) & 0x0fffffff)) >>> 0;
+        const ids = new Set(); for (let i = 0; i < 100; i++) ids.add(db.readUInt32BE(miiAt(i) + 0x0c));
+        while (ids.has(id)) id = (id + 1) >>> 0;
+        m.writeUInt32BE(id, 0x0c);
+        // adresse MAC : celle d'un Mii déjà créé sur cette console, sinon une adresse locale
+        let mac = null;
+        for (let i = 0; i < 100 && !mac; i++) if (sysId && db.readUInt32BE(miiAt(i) + 0x0c) && db.subarray(miiAt(i) + 4, miiAt(i) + 12).equals(sysId) && db.readUIntBE(miiAt(i) + 0x10, 6)) mac = db.subarray(miiAt(i) + 0x10, miiAt(i) + 0x16);
+        (mac || Buffer.from([0x02, 0x45, 0x4d, 0x47, 0x4c, 0x42])).copy(m, 0x10);
+        const u = used(slot); m[2] = 0;
+        for (let k = 0; k < 256; k++) { const p = ((k & 15) << 4) | (k >> 4); if (!u.has(p)) { m[2] = p; break; } }
+        if (!miiName(m, 0x48)) Buffer.from('Emuglob', 'utf16le').copy(m, 0x48);
+      }
+      m.copy(db, miiAt(slot));
+    }
+    miiSeal(db, 0, MII_CFRA);
+    try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch { /* copie facultative */ }
+    fs.writeFileSync(f, db);
+    embedLog(`Azahar : Mii ${del ? 'supprimé' : 'enregistré'} (case ${slot + 1})`);
+    const also = del ? miiSync(miiAll(db), gone && gone.readUInt32BE(0x0c) ? [gone] : []) : miiSync(miiAll(db));
+    return { ok: true, slot, also };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+// ---------- Mii copiés aussi sur Wii (Dolphin) et Wii U (Cemu) : chaque Mii d'Azahar créé, modifié ou supprimé dans Emuglob ----------
+// Wii : <Dolphin>\Wii\shared2\menu\FaceLib\RFL_DB.dat, 100 Mii de 74 octets (format Wii, converti par miijs), CRC16 à 0x1F1DE.
+const RFL_SIZE = 779968, RFL_CRC = 127454;
+function rflEmpty() {
+  const b = Buffer.alloc(RFL_SIZE);
+  b.write('RNOD', 0, 'latin1'); b[7404] = 0x80; b.write('RNHD', 7424, 'latin1'); b.writeUInt32BE(0xffffffff, 7428);
+  for (let i = 0; i < 10000; i++) b.writeUInt32BE(0x7fff7fff, 7432 + i * 12 + 8);
+  return b;
+}
+// Wii U : usr\save\00050010\1004a?00\user\common\db\FFL_ODB.dat (Éditeur Mii, une par région), 3000 Mii de 92 octets
+// = format 3DS en gros-boutiste (champs inversés comme FFLiMiiDataOfficial::SwapEndian), CRC16 à la fin.
+const ODB_SIZE = 0x43840;
+function ffSwap(m) {
+  const o = Buffer.from(m);
+  o.writeUInt32BE(m.readUInt32LE(0), 0);
+  for (const [s, n] of [[24, 11], [48, 12], [72, 10]]) for (let i = 0; i < n; i++) o.writeUInt16BE(m.readUInt16LE(s + 2 * i), s + 2 * i);
+  return o;
+}
+function odbEmpty() { const b = Buffer.alloc(ODB_SIZE); b.write('FFOC', 0, 'latin1'); return b; }
+const emuExeOf = (id) => { const e = (readCfg().emulators || []).find((x) => x.id === id); return e && e.exe && fs.existsSync(e.exe) ? e.exe : ''; };
+const miiBakWrite = (f, b) => { fs.mkdirSync(path.dirname(f), { recursive: true }); try { if (fs.existsSync(f) && !fs.existsSync(f + '.emuglob.bak')) fs.copyFileSync(f, f + '.emuglob.bak'); } catch { /* copie facultative */ } fs.writeFileSync(f, b); };
+const miiConv = (m, to) => Buffer.from(require('./miiconv').convert(Buffer.from(m), to));
+// même Mii vu par la Wii (ID Wii après conversion) : évite qu'un Mii revenu de la Wii (ID 3DS perdu) arrive en double
+const miiWiiKey = (m) => { try { return miiConv(m, 'rcd').toString('hex', 0x18, 0x20); } catch { return ''; } };
+// Wii → format 3DS ; Mii ID sans date (Mii de Wii) : complété depuis l'ID Wii, toujours pareil pour ne pas créer de doublon
+function wiiTo3ds(w) {
+  const m = miiConv(w, 'cfcd').subarray(0, 0x5c);
+  if (!(m.readUInt32BE(0x0c) & 0x0fffffff)) m.writeUInt32BE((m.readUInt32BE(0x0c) | (w.readUInt32BE(0x18) & 0x0fffffff)) >>> 0, 0x0c);
+  return Buffer.from(m);
+}
+// chaque console : fichier(s), lecture (Mii au format 3DS) et écriture (ajout / remplacement / suppression de Mii au format 3DS)
+function wiiFile() {
+  const dol = emuExeOf('dolphin');
+  if (!dol) throw new Error(L('Dolphin non réglé', 'Dolphin not set up'));
+  return { exe: dol, f: path.join(path.dirname(emucfg.adapters.DOL.dir(dol)), 'Wii', 'shared2', 'menu', 'FaceLib', 'RFL_DB.dat') };
+}
+function wiiLoad(f) {
+  let db = null; try { db = fs.readFileSync(f); } catch { /* jamais créé */ }
+  if (db && (db.length !== RFL_SIZE || db.toString('latin1', 0, 4) !== 'RNOD')) throw new Error('RFL_DB.dat inconnu');
+  return db || rflEmpty();
+}
+const wiiAt = (i) => 4 + i * 74;
+function wiiRead() {
+  const db = wiiLoad(wiiFile().f), out = [];
+  for (let i = 0; i < 100; i++) { const w = db.subarray(wiiAt(i), wiiAt(i) + 74); if (w.readUInt32BE(0x18)) try { out.push(wiiTo3ds(w)); } catch { /* Mii illisible */ } }
+  return out;
+}
+function wiiWrite(put = [], del = []) {
+  const { exe, f } = wiiFile();
+  if (emucfg.running(exe)) return L('Wii : Dolphin est ouvert, pas copié', 'Wii: Dolphin is open, not copied');
+  const db = wiiLoad(f);
+  const find = (id) => { for (let i = 0; i < 100; i++) if (db.readUInt32BE(wiiAt(i) + 0x18) && db.subarray(wiiAt(i) + 0x18, wiiAt(i) + 0x20).equals(id)) return i; return -1; };
+  for (const m of del) { const i = find(miiConv(m, 'rcd').subarray(0x18, 0x20)); if (i >= 0) db.fill(0, wiiAt(i), wiiAt(i) + 74); }
+  let n = 0, full = false;
+  for (const m of put) {
+    const w = miiConv(m, 'rcd'); if (w.length !== 74) continue;
+    let i = find(w.subarray(0x18, 0x20));
+    for (let k = 0; k < 100 && i < 0; k++) if (!db.readUInt32BE(wiiAt(k) + 0x18)) i = k;
+    if (i < 0) { full = true; break; }
+    w.copy(db, wiiAt(i)); n++;
+  }
+  db.writeUInt16BE(crc16x(db, 0, RFL_CRC), RFL_CRC);
+  miiBakWrite(f, db);
+  embedLog(`Mii Wii : ${n} copié(s), ${del.length} supprimé(s) → ${f}`);
+  return full ? L('Wii : place des Mii pleine (100)', 'Wii: Mii Plaza full (100)') : 'Wii';
+}
+function wiiuFiles() {
+  const ce = emuExeOf('cemu');
+  if (!ce) throw new Error(L('Cemu non réglé', 'Cemu not set up'));
+  const files = [];
+  for (const r of require('./saves').cemuMlcRoots(ce)) for (const low of ['1004a000', '1004a100', '1004a200']) {
+    const d = path.join(r, 'usr', 'save', '00050010', low);
+    if (fs.existsSync(d)) files.push(path.join(d, 'user', 'common', 'db', 'FFL_ODB.dat'));
+  }
+  return { exe: ce, files };
+}
+function wiiuLoad(f) {
+  let db = null; try { db = fs.readFileSync(f); } catch { /* jamais créé */ }
+  if (db && (db.length !== ODB_SIZE || db.toString('latin1', 0, 4) !== 'FFOC')) return null;
+  return db || odbEmpty();
+}
+function wiiuRead() {
+  const out = [], seen = new Set();
+  for (const f of wiiuFiles().files) {
+    const db = wiiuLoad(f); if (!db) continue;
+    for (let i = 0; i < 3000; i++) { const o = 8 + i * 0x5c; if (!db.readUInt32BE(o + 0x0c)) continue;
+      const m = ffSwap(db.subarray(o, o + 0x5c)), k = m.toString('hex', 0x0c, 0x16);
+      if (!seen.has(k)) { seen.add(k); out.push(m); } }
+  }
+  return out;
+}
+function wiiuWrite(put = [], del = []) {
+  const { exe, files } = wiiuFiles();
+  if (emucfg.running(exe)) return L('Wii U : Cemu est ouvert, pas copié', 'Wii U: Cemu is open, not copied');
+  if (!files.length) return L('Wii U : Éditeur Mii pas encore lancé dans Cemu', 'Wii U: Mii Maker not run in Cemu yet');
+  let ok = 0;
+  for (const f of files) {
+    const db = wiiuLoad(f); if (!db) { embedLog('Mii Wii U : format inconnu ' + f); continue; }
+    const at = (i) => 8 + i * 0x5c, find = (m) => { for (let i = 0; i < 3000; i++) if (db.readUInt32BE(at(i) + 0x0c) && db.subarray(at(i) + 0x0c, at(i) + 0x16).equals(m.subarray(0x0c, 0x16))) return i; return -1; };
+    for (const m of del) { const i = find(m); if (i >= 0) db.fill(0, at(i), at(i) + 0x5c); }
+    const keys = new Set(); for (let i = 0; i < 3000; i++) if (db.readUInt32BE(at(i) + 0x0c)) keys.add(miiWiiKey(ffSwap(db.subarray(at(i), at(i) + 0x5c))));
+    for (const m of put) {
+      let i = find(m);
+      const wk = miiWiiKey(m); if (i < 0 && wk && keys.has(wk)) continue;
+      for (let k = 0; k < 3000 && i < 0; k++) if (!db.readUInt32BE(at(k) + 0x0c) && !db.readUInt32BE(at(k) + 0x10)) i = k;
+      if (i >= 0) ffSwap(m).copy(db, at(i));
+    }
+    db.writeUInt16BE(crc16x(db, 0, ODB_SIZE - 2), ODB_SIZE - 2);
+    miiBakWrite(f, db); ok++;
+    embedLog(`Mii Wii U : ${put.length} copié(s), ${del.length} supprimé(s) → ${f}`);
+  }
+  return ok ? 'Wii U' : L('Wii U : base de Mii au format inconnu', 'Wii U: unknown Mii database format');
+}
+// put / del : Mii au format 3DS (0x5C) copiés de la 3DS vers Wii et Wii U (consoles réglées seulement). Renvoie ce qui a été fait, pour le message.
+function miiSync(put = [], del = []) {
+  const out = [];
+  if (emuExeOf('dolphin')) try { out.push(wiiWrite(put, del)); } catch (e) { out.push('Wii : ' + e.message); embedLog('Mii Wii : ' + e.message); }
+  if (emuExeOf('cemu')) try { out.push(wiiuWrite(put, del)); } catch (e) { out.push('Wii U : ' + e.message); embedLog('Mii Wii U : ' + e.message); }
+  return out;
+}
+// 3DS (Azahar) : ajout de Mii venus d'ailleurs, sans doublon, place libre dans la grille de l'Éditeur Mii
+function azMiiAdd(exe, put) {
+  if (emucfg.running(exe)) return L('3DS : Azahar est ouvert, pas copié', '3DS: Azahar is open, not copied');
+  let { f, db, sysId, base, dir } = azMiiOpen(exe);
+  if (!db) {
+    fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(path.join(base, 'metadata'))) fs.writeFileSync(path.join(base, 'metadata'), Buffer.alloc(16));
+    if (!fs.existsSync(path.join(dir, 'gamecoin.dat'))) fs.writeFileSync(path.join(dir, 'gamecoin.dat'), Buffer.from([0, 0x4f, 0, 0, 0x2a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xde, 0x07, 0x0c, 0x1d]));
+    db = miiDatabase('Mii', sysId); db.fill(0, 8, 8 + 0x5c);
+  }
+  let full = false;
+  const keys = new Set(miiAll(db).map(miiWiiKey));
+  for (const src of put) {
+    const m = Buffer.from(src);
+    let slot = -1;
+    for (let i = 0; i < 100 && slot < 0; i++) if (db.readUInt32BE(miiAt(i) + 0x0c) && db.subarray(miiAt(i) + 0x0c, miiAt(i) + 0x10).equals(m.subarray(0x0c, 0x10)) && db.subarray(miiAt(i) + 4, miiAt(i) + 12).equals(m.subarray(4, 12))) slot = i;
+    if (slot >= 0) m[2] = db[miiAt(slot) + 2];   // déjà là : mis à jour, même place
+    else if (miiWiiKey(m) && keys.has(miiWiiKey(m))) continue;     // déjà là sous son identité 3DS (revenu de la Wii)
+    else {
+      for (let i = 0; i < 100 && slot < 0; i++) if (!db.readUInt32BE(miiAt(i) + 0x0c)) slot = i;
+      if (slot < 0) { full = true; break; }
+      const used = new Set(); for (let i = 0; i < 100; i++) if (db.readUInt32BE(miiAt(i) + 0x0c)) used.add(db[miiAt(i) + 2]);
+      if (used.has(m[2])) for (let k = 0; k < 256; k++) { const p = ((k & 15) << 4) | (k >> 4); if (!used.has(p)) { m[2] = p; break; } }
+    }
+    m.copy(db, miiAt(slot));
+  }
+  miiSeal(db, 0, MII_CFRA);
+  try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch { /* copie facultative */ }
+  fs.writeFileSync(f, db);
+  embedLog(`Azahar : ${put.length} Mii reçu(s) d'une autre console`);
+  return full ? L('3DS : base de Mii pleine (100)', '3DS: Mii database full (100)') : '3DS';
+}
+// transfert entre consoles : liste des Mii d'une console, puis copie de Mii choisis vers d'autres consoles
+ipcMain.handle('mii:read', (_e, { con, exe }) => {
+  try {
+    const list = con === 'wii' ? wiiRead() : con === 'wiiu' ? wiiuRead() : (() => { const { db } = azMiiOpen(exe); return db ? miiAll(db) : []; })();
+    return { ok: true, list: list.map((m) => ({ name: miiName(m) || 'Mii', data: m.toString('base64') })) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('mii:transfer', (_e, { exe, data, to }) => {
+  const put = (Array.isArray(data) ? data : []).map((d) => Buffer.from(String(d), 'base64')).filter((m) => m.length === 0x5c && m.readUInt32BE(0x0c));
+  if (!put.length) return { ok: false, error: L('aucun Mii choisi', 'no Mii selected') };
+  const done = [];
+  for (const c of Array.isArray(to) ? to : []) {
+    try { done.push(c === 'wii' ? wiiWrite(put) : c === 'wiiu' ? wiiuWrite(put) : azMiiAdd(exe, put)); } catch (e) { done.push(e.message); }
+  }
+  return { ok: true, done };
+});
+// icônes des pièces Mii (service Mii Studio de Nintendo) : chemin « hair/33/0/8 » → URL (empreinte MD5 du chemin, comme mii-js)
+ipcMain.handle('mii:assets', (_e, paths) => (Array.isArray(paths) ? paths : []).map((p) => {
+  const h = crypto.createHash('md5').update(String(p)).digest('hex');
+  return `https://mii-studio.akamaized.net/editor/1/webp/1024/${h[0]}/${h[1]}/${h[2]}/${h.slice(3, 12)}.webp`;
+}));
 ipcMain.handle('emulang:apply', (_e, exes) => {
   const out = [];
   for (const exe of [...new Set((exes || []).filter((x) => typeof x === 'string' && x && fs.existsSync(x)))]) {
@@ -689,7 +1256,7 @@ ipcMain.handle('emulang:apply', (_e, exes) => {
   }
   return out;
 });
-ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode, sync, stream, cover: coverInfo }) =>
+ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode, sync, stream, cover: coverInfo, achPop }) =>
   new Promise((resolve) => {
     if (!exe || !fs.existsSync(exe)) return resolve({ ok: false, error: 'Exécutable introuvable : ' + exe });
     if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) return resolve({ ok: false, error: 'Arguments invalides.' });
@@ -706,6 +1273,7 @@ ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode,
       try { emuFrench(exe); } catch (err) { embedLog('émulateur en français : ' + err.message); }
       try { dsQuality(exe); } catch (err) { embedLog('melonDS DS qualité : ' + err.message); }
       try { azaharMii(exe); } catch (err) { embedLog('Azahar Mii : ' + err.message); }
+      try { const c = readCfg(); achNative(exe, c.achPop !== false && !!(c.ra && c.ra.user && c.ra.key)); } catch (err) { embedLog('notifications de succès : ' + err.message); }
       embedLog(`lancement : ${exe} ${args.join(' ')} (intégration : ${embed ? 'oui, mode ' + (mode || 'overlay') : 'non'})`);
       const child = spawn(exe, args, { cwd: path.dirname(exe), detached: true, stdio: 'ignore', env: emuEnv(exe) });
       child.once('error', (err) => resolve({ ok: false, error: err.message }));
@@ -713,6 +1281,7 @@ ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode,
         child.unref();
         const t0 = Date.now(), psb = powerSaveBlocker.start('prevent-display-sleep');
         current = { child, gameId, embedded: false, psb };   // l'écran ne se met pas en veille (jeu à la manette)
+        achStart({ ...(achPop || {}), rect: embed ? rect : null });   // pop-ups de succès Emuglob pendant ce jeu
         const legacyHide = () => {
           if (!hide) return;
           // on laisse l'émulateur ouvrir sa fenêtre par-dessus avant de masquer Emuglob (pas de bureau visible entre les deux)
@@ -726,6 +1295,7 @@ ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode,
           streamSource = null;
           try { powerSaveBlocker.stop(psb); } catch { /* déjà arrêté */ }   // toujours celui de CE jeu (sinon l'écran ne se met plus jamais en veille)
           if (current && current.child === child) current = null;
+          if (!current) achStop();
           setImmersive(false);   // le jeu est fini : affichage d'avant
           if (helperObj && helperObj.alive) helperObj.send('lkey 0');   // touche « écrans DS » rendue
           embedLog(`émulateur fermé après ${seconds}s (code ${code})`);
@@ -781,7 +1351,7 @@ ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode,
 // contrôles et raccourcis des émulateurs, édités dans leurs fichiers de configuration
 const emuBase = () => (app.isPackaged ? path.dirname(process.execPath) : path.join(__dirname, '..'));
 ipcMain.handle('emus:detect', () => ({ found: emucfg.detect(emuBase()), dir: path.join(emuBase(), 'emulators') }));
-// ---------- installation / mise à jour d'émulateurs depuis leurs sources officielles (RALibretro, PCSX2, Cemu, Dolphin, PPSSPP) ----------
+// ---------- installation / mise à jour d'émulateurs depuis leurs sources officielles (RALibretro, PCSX2, Cemu, Dolphin, PPSSPP, Azahar) ----------
 const RAL_REPO = 'RetroAchievements/RALibretro';
 function exeVersion(exe) {   // version inscrite dans l'exécutable Windows
   return new Promise((resolve) => {
@@ -861,12 +1431,28 @@ async function latestPpsspp() {
   try { const h = await fetch(url, { method: 'HEAD', headers: { 'User-Agent': 'Emuglob' }, signal: AbortSignal.timeout(15000) }); size = Number(h.headers.get('content-length')) || 0; } catch { /* taille inconnue */ }
   return { tag: 'v' + v, latest: v, date: '', size, asset: { name: 'ppsspp_win-' + v + '.zip', browser_download_url: url, size } };
 }
+// Azahar (3DS) : Releases GitHub ; archive portable « azahar-windows-msvc-2127.1.zip » (pas l'installeur, pas les cores libretro)
+async function latestAzahar() {
+  const rel = await (await ghFetch(process.env.EMUGLOB_AZAHAR_API || 'https://api.github.com/repos/azahar-emu/azahar/releases/latest')).json();
+  const ok = (rel.assets || []).filter((a) => /windows/i.test(a.name) && /\.(zip|7z)$/i.test(a.name) && !/libretro|installer|setup|symbol|debug|pdb|arm64/i.test(a.name));
+  const asset = ok.find((a) => /msvc/i.test(a.name) && /\.zip$/i.test(a.name)) || ok.find((a) => /\.zip$/i.test(a.name)) || ok[0];
+  if (!asset) throw new Error(`pas d'archive Windows dans la version ${rel.tag_name} (fichiers : ${(rel.assets || []).map((x) => x.name).join(', ') || 'aucun'})`);
+  return fromGithubRelease(rel, asset);
+}
 const INSTALLERS = {
   ralibretro: { name: 'RALibretro', dir: 'RALibretro', exes: ['ralibretro.exe'], latest: latestRalib },
   pcsx2: { name: 'PCSX2', dir: 'PCSX2', exes: ['pcsx2-qt.exe', 'pcsx2.exe'], latest: latestPcsx2 },
   cemu: { name: 'Cemu', dir: 'Cemu', exes: ['cemu.exe'], latest: latestCemu },
   dolphin: { name: 'Dolphin', dir: 'Dolphin', exes: ['dolphin.exe'], latest: latestDolphin },
   ppsspp: { name: 'PPSSPP', dir: 'PPSSPP', exes: ['ppssppwindows64.exe', 'ppssppwindows.exe'], latest: latestPpsspp },
+  azahar: { name: 'Azahar', dir: 'Azahar', exes: ['azahar.exe'], latest: latestAzahar },
+};
+// version notée par Emuglob à l'installation, pour les exe sans numéro de version (ou 0.0.0.0)
+const INST_VER = '.emuglob-version';
+const instVersion = async (exe) => {
+  const v = await exeVersion(exe);
+  if (v && /[1-9]/.test(v)) return v;
+  try { return fs.readFileSync(path.join(path.dirname(exe), INST_VER), 'utf8').trim(); } catch { return ''; }
 };
 const releases = {};
 const instDefaultDir = (id) => path.join(emuBase(), 'emulators', INSTALLERS[id].dir);
@@ -875,13 +1461,52 @@ ipcMain.handle('inst:status', async (_e, { id, exe }) => {
   const ins = INSTALLERS[id];
   if (!ins) return { ok: false, error: 'émulateur inconnu' };
   const out = { id, name: ins.name, installed: isInstExe(id, exe), exe: exe || '', version: '', defaultDir: instDefaultDir(id) };
-  if (out.installed) out.version = await exeVersion(exe);
+  if (out.installed) out.version = await instVersion(exe);
   try {
     const rel = releases[id] = await ins.latest();
     Object.assign(out, { ok: true, asset: rel.asset.name, latest: rel.latest, date: rel.date, size: rel.size });
     out.upToDate = out.installed && !!out.version && sameOrNewer(out.version, out.latest);
   } catch (e) { out.ok = false; out.error = e.message; }
   return out;
+});
+// émulateur déjà installé ailleurs : recherche dans le dossier emulators, Program Files, AppData, et 3 niveaux sous la racine de chaque disque
+// (ex. G:\2Emu\Azahar\azahar.exe). Limité à quelques secondes ; sinon l'utilisateur indique l'exe lui-même.
+const SKIP_DIRS = /^(\$.*|windows|system volume information|programdata|recovery|perflogs|msocache|config\.msi|node_modules|\.git|cores|saves|system|shaders|cache|user|nand|sdmc|locales|resources|plugins|languages|steamapps|windowsapps)$/i;
+ipcMain.handle('inst:find', async (_e, id) => {
+  const ins = INSTALLERS[id];
+  if (!ins) return '';
+  const det = emucfg.detect(emuBase())[id];
+  if (det && isInstExe(id, det)) return det;
+  if (process.platform !== 'win32') return '';
+  const env = process.env, end = Date.now() + 6000;
+  const near = [env.ProgramFiles, env['ProgramFiles(x86)'], env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs'), env.LOCALAPPDATA, env.APPDATA,
+    env.USERPROFILE && path.join(env.USERPROFILE, 'Desktop'), env.USERPROFILE && path.join(env.USERPROFILE, 'Downloads'), env.USERPROFILE && path.join(env.USERPROFILE, 'Documents')]
+    .filter(Boolean).map((d) => [d, 1]);
+  const drives = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l) => l + ':\\').filter((d) => { try { return fs.existsSync(d); } catch { return false; } }).map((d) => [d, 3]);
+  const hint = new RegExp(ins.dir.replace(/\W/g, ''), 'i');
+  const walk = async (dir, depth) => {
+    if (Date.now() > end) return null;
+    let ents;
+    try { ents = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return null; }
+    for (const e of ents) if (e.isFile() && ins.exes.includes(e.name.toLowerCase())) return path.join(dir, e.name);
+    if (!depth) return null;
+    const subs = ents.filter((e) => e.isDirectory() && !SKIP_DIRS.test(e.name));
+    subs.sort((a, b) => hint.test(b.name) - hint.test(a.name) || /emu/i.test(b.name) - /emu/i.test(a.name));   // dossiers « Azahar », « Emu… » d'abord
+    for (const e of subs) { const f = await walk(path.join(dir, e.name), depth - 1); if (f) return f; }
+    return null;
+  };
+  for (const [d, depth] of [...near, ...drives]) { const f = await walk(d, depth); if (f) { embedLog(`${ins.name} trouvé : ${f}`); return f; } }
+  return '';
+});
+// l'utilisateur indique l'exe de son émulateur déjà installé
+ipcMain.handle('inst:pick', async (_e, id) => {
+  const ins = INSTALLERS[id];
+  if (!ins) return { ok: false };
+  const r = await dialog.showOpenDialog(win, { title: L(`Où est ${ins.exes[0]} ?`, `Where is ${ins.exes[0]}?`), properties: ['openFile'], filters: [{ name: ins.exes[0], extensions: ['exe'] }] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  const f = r.filePaths[0];
+  if (!isInstExe(id, f)) return { ok: false, error: L(`ce n'est pas ${ins.exes.join(' ou ')}`, `this is not ${ins.exes.join(' or ')}`) };
+  return { ok: true, exe: f };
 });
 // extraction : 7za.exe intégré à Emuglob (7-Zip, LGPL, lit zip et 7z) copié hors de l'asar pour pouvoir le lancer,
 // puis tar.exe de Windows 10+, 7-Zip installé, PowerShell (zip) ; hors Windows : EMUGLOB_7ZA, unzip ou 7z (tests)
@@ -948,6 +1573,7 @@ ipcMain.handle('inst:install', async (_e, { id, exe }) => {
     // plusieurs exe possibles (PPSSPP 64 et 32 bits) : on garde le premier de la liste
     const exeName = fs.readdirSync(path.dirname(found)).find((n) => n.toLowerCase() === ins.exes[0]) || path.basename(found);
     fs.cpSync(path.dirname(found), dest, { recursive: true, force: true });
+    try { fs.writeFileSync(path.join(dest, INST_VER), String(rel.latest || '')); } catch { /* facultatif */ }
     fs.rmSync(work, { recursive: true, force: true });
     embedLog(`${ins.name} ${rel.tag} installé dans ${dest}`);
     return { ok: true, exe: path.join(dest, exeName), version: rel.latest, moved: !!exe && isInstExe(id, exe) && path.dirname(exe) !== dest };
@@ -964,7 +1590,7 @@ ipcMain.handle('emucfg:save', (_e, { exe, changes }) => {
   embedLog(`contrôles ${exe} : ${r.ok ? 'enregistrés (' + r.files.join(', ') + ')' : r.error}`);
   return r;
 });
-ipcMain.handle('game:move', (_e, r) => { moveCover(r); if (helperObj && current && current.embedded) helperObj.send(`move ${r.x} ${r.y} ${r.w} ${r.h}`); });
+ipcMain.handle('game:move', (_e, r) => { moveCover(r); if (ach) ach.rect = r; if (helperObj && current && current.embedded) helperObj.send(`move ${r.x} ${r.y} ${r.w} ${r.h}`); });
 // volume de l'émulateur en cours (mélangeur de Windows), à chaud
 ipcMain.handle('game:vol', (_e, { level, mute }) => new Promise((resolve) => {
   if (!helperObj || !current || !current.child) return resolve({ ok: false, error: 'aucun jeu intégré' });

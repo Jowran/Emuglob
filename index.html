@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Emuglob</title>
 <script src="i18n.js"></script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://media.retroachievements.org https://static.retroachievements.org https://retroachievements.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://studio.mii.nintendo.com https://mii-studio.akamaized.net https://media.retroachievements.org https://static.retroachievements.org https://retroachievements.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <style>
   :root { --t:clamp(110px,9vw,150px); --T:clamp(200px,17.3vw,290px); --muted:#b9b4d4; --glass:rgba(24,18,48,.6); --glow:rgba(95,180,255,.75); }
   * { box-sizing:border-box; }
@@ -209,6 +209,35 @@
   dialog label { display:block; margin:10px 0 4px; color:var(--muted); font-size:12px; }
   dialog input, dialog select { width:100%; padding:8px 10px; border-radius:8px; border:1px solid #3a3560; background:#120f2a; color:#fff; font:inherit; }
   .row { display:flex; gap:8px; margin-top:16px; justify-content:flex-end; }
+  #dlg-mii { width:min(980px, 96vw); }
+  #dlg-mtr { width:min(560px, 96vw); }
+  .mseg { display:flex; gap:6px; } .mseg button { flex:1; padding:7px; border-radius:8px; background:rgba(255,255,255,.06); border:0; color:inherit; font:inherit; cursor:pointer; } .mseg button.on { background:#5b46d6; color:#fff; } .mseg button:disabled { opacity:.35; cursor:default; }
+  #mt-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:4px; max-height:42vh; overflow:auto; margin:10px 0; min-height:40px; }
+  #mt-list label { display:flex; align-items:center; gap:8px; padding:5px 8px; border-radius:8px; background:rgba(255,255,255,.06); cursor:pointer; margin:0; } #mt-list img { width:30px; height:30px; flex:none; } #mt-list input { width:auto; margin:0; flex:none; } #mt-list label { justify-content:flex-start; font-size:14px; color:inherit; text-transform:none; letter-spacing:0; }
+  body[data-th=wii] .mseg button.on { background:#2fb4e8; }
+  #mi-body { display:grid; grid-template-columns:170px 230px 1fr; gap:18px; margin-top:10px; }
+  #mi-list { display:flex; flex-direction:column; gap:4px; max-height:56vh; overflow:auto; }
+  #mi-list button { text-align:left; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,.06); border:0; color:inherit; font:inherit; cursor:pointer; }
+  #mi-list button.on { background:#5b46d6; color:#fff; }
+  #mi-list button { display:flex; align-items:center; gap:8px; } #mi-list img { width:30px; height:30px; flex:none; }
+  #mi-prev { background:rgba(255,255,255,.05); border-radius:14px; display:flex; align-items:flex-end; justify-content:center; height:300px; }
+  #mi-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  #mi-tabs button { padding:5px 10px; font-size:12px; }
+  #mi-tabs button.on { background:#5b46d6; color:#fff; }
+  #mi-ctl { display:grid; gap:2px 12px; max-height:52vh; overflow:auto; }
+  #mi-ctl .mrow { display:flex; align-items:center; gap:10px; }
+  #mi-ctl .mrow span { width:140px; font-size:12px; color:var(--muted); flex:none; }
+  #mi-ctl .mrow input[type=range] { flex:1; padding:0; accent-color:#8f7dff; }
+  #mi-ctl .mrow b { width:28px; text-align:right; font-size:12px; font-weight:500; }
+  #mi-ctl .sw { display:flex; gap:4px; flex-wrap:wrap; flex:1; }
+  #mi-ctl .sw i { width:22px; height:22px; border-radius:6px; cursor:pointer; border:2px solid transparent; }
+  #mi-ctl .sw i.on { border-color:#fff; box-shadow:0 0 0 1px #000; }
+  #mi-ctl .mlab { font-size:12px; color:var(--muted); margin-top:6px; }
+  #mi-ctl .mgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(50px, 1fr)); gap:6px; margin:4px 0 10px; }
+  #mi-ctl .mgrid i { aspect-ratio:1; border-radius:10px; background:rgba(255,255,255,.9); display:flex; align-items:center; justify-content:center; font-style:normal; font-size:12px; color:#555; cursor:pointer; border:2px solid transparent; overflow:hidden; }
+  #mi-ctl .mgrid i.on { border-color:#8f7dff; box-shadow:0 0 0 2px #8f7dff; }
+  #mi-ctl .mgrid img { width:100%; height:100%; object-fit:contain; }
+  body[data-th=wii] #mi-list button.on, body[data-th=wii] #mi-tabs button.on { background:#2fb4e8; }
   #dlg-ctl { width:min(1400px, 96vw); }
   #c-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 12px; }
   #c-tabs button.on { background:#5b46d6; }
@@ -1105,13 +1134,34 @@
   <div class="row"><button id="e-add">+ Nouvel émulateur</button><button id="e-del" style="margin-right:auto">Supprimer</button><button id="e-ok" style="background:#5b46d6">Fermer</button></div>
 </dialog>
 
+<dialog id="dlg-mii">
+  <h2>Éditeur Mii</h2>
+  <div id="mi-state" style="color:var(--muted);font-size:12px"></div>
+  <div id="mi-body">
+    <div><div id="mi-list"></div><button id="mi-new" style="margin-top:8px;width:100%">+ Nouveau Mii</button></div>
+    <div><div id="mi-prev"></div><label>Nom</label><input id="mi-name" maxlength="10"></div>
+    <div><div id="mi-tabs"></div><div id="mi-ctl"></div></div>
+  </div>
+  <div id="mi-note" style="color:var(--muted);font-size:12px;margin-top:10px">Aperçu officiel par le service Mii Studio de Nintendo (internet requis : les traits du Mii y sont envoyés). Hors ligne, aperçu simplifié dessiné par Emuglob.</div>
+  <div class="row"><button id="mi-ok">Fermer</button><button id="mi-tr" style="margin-right:auto">Transférer…</button><button id="mi-del">Supprimer</button><button id="mi-save" style="background:#5b46d6">Enregistrer</button></div>
+</dialog>
+
+<dialog id="dlg-mtr">
+  <h2>Transférer des Mii</h2>
+  <label>De</label><div id="mt-from" class="mseg"></div>
+  <div id="mt-list"></div>
+  <label>Vers</label><div id="mt-to" class="mseg"></div>
+  <div id="mt-state" style="color:var(--muted);font-size:12px;margin-top:10px;min-height:1.2em"></div>
+  <div class="row"><button id="mt-ok" style="margin-right:auto">Fermer</button><button id="mt-all">Tout cocher</button><button id="mt-go" style="background:#5b46d6">Transférer</button></div>
+</dialog>
+
 <dialog id="dlg-inst">
   <h2 id="i-title">Installer</h2>
   <label>Installé</label><div id="i-cur" style="word-break:break-all"></div>
   <label id="i-src">Dernière version</label><div id="i-new">…</div>
   <div id="i-state" style="margin-top:12px;color:var(--muted);min-height:1.2em"></div>
   <div id="i-note" style="color:var(--muted);font-size:12px;margin-top:10px;line-height:1.5"></div>
-  <div class="row"><button id="i-ok" style="margin-right:auto">Fermer</button><button id="i-cores" hidden>Cores de base</button><button id="i-keys" hidden>Importer mon keys.txt</button><button id="i-go" style="background:#5b46d6">Installer</button></div>
+  <div class="row"><button id="i-ok" style="margin-right:auto">Fermer</button><button id="i-cores" hidden>Cores de base</button><button id="i-keys" hidden>Importer mon keys.txt</button><button id="i-pick" hidden>Déjà installé ?</button><button id="i-go" style="background:#5b46d6">Installer</button></div>
 </dialog>
 
 <dialog id="dlg-fsav">
@@ -1215,6 +1265,8 @@
   <div class="row" style="margin-top:0;justify-content:flex-start"><button id="s-rematch">Relancer la détection des jeux</button></div>
   <label>Débloquer des succès hors RALibretro : connecte-toi une fois dans l'émulateur</label>
   <div id="s-raemu"></div>
+  <label style="display:flex;align-items:center;gap:8px;color:#fff;font-size:14px;margin-top:14px"><input type="checkbox" id="s-achpop" style="width:auto"> Pop-ups de succès Emuglob (remplacent celles des émulateurs)</label>
+  <select id="s-achpos" style="margin-top:6px"><option value="tr">En haut à droite</option><option value="tl">En haut à gauche</option><option value="tc">En haut au centre</option><option value="br">En bas à droite</option><option value="bl">En bas à gauche</option></select>
   </div>
   <div data-sec="jeu">
   <label style="display:flex;align-items:center;gap:8px;color:#fff;font-size:14px;margin-top:14px"><input type="checkbox" id="s-embed" style="width:auto"> Intégrer l'émulateur dans la fenêtre Emuglob (expérimental, Windows)</label>
@@ -2632,7 +2684,7 @@ async function launch(g, opts = {}) {
   const embed = opts.embed !== undefined ? opts.embed : cfg.embedGames !== false;
   if (embed) { args = args.filter((a) => !FS_FLAGS.has(a.toLowerCase())); enterGame(g); }   // fenêtre intégrée : pas de plein écran de l'émulateur
   const sync = cfg.shareSaves !== false || emu.id === 'cemu' ? { gameId: g.id, rom: rom, emu: plainEmu(emu), emus: cfg.emulators.map(plainEmu), tid: g.wiiuTid || '', title: g.title || '' } : null;
-  const r = await api.launch({ exe: emu.exe, args, gameId: g.id, hide: cfg.hideWhilePlaying !== false, embed, rect: embed ? gameRect() : null, mode: cfg.embedMode || 'overlay', stream: !!cfg.streamMirror, sync, cover: { title: g.title, emu: emu.name, id: emu.id, img: artUrl(g), c: flowColor(g), f: cartForm(g, emu), k: (/^(dolphin|pcsx2|cemu|ppsspp)$/.test(emu.id) || g.platform === 'ps1' || (hasLib(g) && DISC_SYS.has(g.system))) ? 'disc' : 'cart' } });
+  const r = await api.launch({ exe: emu.exe, args, gameId: g.id, hide: cfg.hideWhilePlaying !== false, embed, rect: embed ? gameRect() : null, mode: cfg.embedMode || 'overlay', stream: !!cfg.streamMirror, sync, achPop: { acc: getComputedStyle(document.body).getPropertyValue('--acc').trim(), th: document.body.dataset.th || '' }, cover: { title: g.title, emu: emu.name, id: emu.id, img: artUrl(g), c: flowColor(g), f: cartForm(g, emu), k: (/^(dolphin|pcsx2|cemu|ppsspp)$/.test(emu.id) || g.platform === 'ps1' || (hasLib(g) && DISC_SYS.has(g.system))) ? 'disc' : 'cart' } });
   if (!r.ok) { if (embed) leaveGame(); return toast(r.error); }
   playing = g; playStart = Date.now(); presence(g);
   if (g.raId > 0) loadProg(g).then(() => { if (playing === g) presence(g); });
@@ -3108,12 +3160,16 @@ async function rescanFolders(silent) {
   let added = 0, moved = 0, removed = 0, waiting = false;
   try {
     const exts = SCAN_EXTS();
-    const found = new Set(), present = [];
+    const found = new Set(), present = [], bad = new Set();
     for (const dir of cfg.folders || []) {
       const res = await api.scanPath(dir, exts);
       if (res.missing) continue;   // dossier absent (disque débranché) : on ne touche à rien
       present.push(dir); keepScanned(res.files).forEach((p) => found.add(p));
+      (res.rejected || []).forEach((p) => bad.add(p));
     }
+    // ajoutés avant le contrôle des en-têtes mais pas des jeux (readme, BIOS, ISO patchée d'un subset…) : retirés s'ils n'ont jamais été lancés
+    const junk = cfg.games.filter((g) => bad.has(g.path) && !g.favorite && !(g.playSeconds > 0) && !g.playCount);
+    if (junk.length) { const j = new Set(junk); cfg.games = cfg.games.filter((g) => !j.has(g)); removed += junk.length; }
     const known = new Set(cfg.games.map((g) => g.path));
     let fresh = [...found].filter((p) => !known.has(p));
     if (fresh.length) {   // copie / extraction en cours : on attend qu'elle soit finie (sinon empreinte et identification faussées)
@@ -3132,7 +3188,7 @@ async function rescanFolders(silent) {
     // fichier supprimé d'un dossier surveillé : retiré s'il n'a jamais été joué, sinon gardé grisé (temps de jeu conservé)
     const drop = new Set(lost.filter((g) => !g.favorite && !(g.playSeconds > 0) && !g.playCount));
     lost.forEach((g) => { if (!drop.has(g)) g.missing = true; });
-    if (drop.size) { cfg.games = cfg.games.filter((g) => !drop.has(g)); removed = drop.size; }
+    if (drop.size) { cfg.games = cfg.games.filter((g) => !drop.has(g)); removed += drop.size; }
     if (added || moved || removed || lost.length) {
       if (added) await identifyDiscs();
       save(); render();
@@ -3439,6 +3495,9 @@ const SET_ITEMS = [
   { g:'inst', ic:'download', t:'Cemu', s:'Wii U · installer ou mettre à jour', act:() => openInstall('cemu') },
   { g:'inst', ic:'download', t:'Dolphin', s:'Wii / GameCube · installer ou mettre à jour', act:() => openInstall('dolphin') },
   { g:'inst', ic:'download', t:'PPSSPP', s:'PSP · installer ou mettre à jour', act:() => openInstall('ppsspp') },
+  { g:'inst', ic:'download', t:'Azahar', s:'Nintendo 3DS · installer ou mettre à jour', act:() => openInstall('azahar') },
+  { g:'jeu', ic:'user', t:'Éditeur Mii', s:'Nintendo 3DS · créer et modifier tes Mii', act:() => openMiiEditor() },
+  { g:'jeu', ic:'user', t:'Importer un Mii', s:'Nintendo 3DS · ajouter un Mii à Azahar', act:() => importMii() },
   { g:'inst', ic:'download', t:'Cores RALibretro', s:'Un core par console · installer, mettre à jour', act:() => openCores() },
   { g:'ctl', ic:'gamepad', t:'Contrôles', s:'Touches et raccourcis par émulateur', act:() => openControls() },
   { g:'ctl', ic:'screens', t:'Écrans DS en jeu', get s() { const k = dsKeyName(); return k ? `Touche ${k} · l'un sur l'autre ou côte à côte` : 'Pas de touche · bouton Écrans seulement'; }, act:() => openDsKey(), keep:true },
@@ -3636,7 +3695,8 @@ async function scan() {
   found.forEach((p) => cfg.games.push(makeGame(p)));
   await identifyDiscs(); save(); render(); autoMatch(); findThumbs();
   const sk = Object.entries(res.skipped || {}).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([e, n]) => `${e} ×${n}`).join(', ');
-  toast(`${found.length} jeu(x) ajouté(s).` + (sk ? ` Gros fichiers ignorés (extension inconnue) : ${sk}.` : ''));
+  const nb = (res.rejected || []).length;
+  toast(`${found.length} jeu(x) ajouté(s).` + (nb ? ` ${nb} fichier(s) ignoré(s) : pas des jeux.` : '') + (sk ? ` Gros fichiers ignorés (extension inconnue) : ${sk}.` : ''));
 }
 
 /* ---------- dialogues ---------- */
@@ -3725,6 +3785,8 @@ function openSettings(sec) {
   $('#s-embed').checked = cfg.embedGames !== false;
   $('#s-mode').value = cfg.embedMode || 'overlay';
   $('#s-stream').checked = !!cfg.streamMirror;
+  $('#s-achpop').checked = cfg.achPop !== false; $('#s-achpos').value = cfg.achPos || 'tr'; $('#s-achpos').disabled = !$('#s-achpop').checked;
+  $('#s-achpop').onchange = () => { $('#s-achpos').disabled = !$('#s-achpop').checked; };
   $('#s-log').onclick = () => api.openEmbedLog();
   api.portableStatus().then((p) => {
     $('#s-port').hidden = p.portable;
@@ -3737,7 +3799,7 @@ function openSettings(sec) {
     const r = await api.portableMake();
     toast(r.ok ? 'Mode portable activé : redémarrage…' : 'Impossible : ' + r.error);
   };
-  const commit = () => { cfg.ra = { user: $('#s-user').value.trim(), key: $('#s-key').value.trim() }; cfg.hideWhilePlaying = $('#s-hide').checked; cfg.embedGames = $('#s-embed').checked; cfg.embedMode = $('#s-mode').value; cfg.streamMirror = $('#s-stream').checked; cfg.startFullscreen = $('#s-fs').checked; cfg.shareSaves = $('#s-saves').checked; cfg.discord = { ...(cfg.discord || {}), on: $('#s-dc').checked };
+  const commit = () => { cfg.ra = { user: $('#s-user').value.trim(), key: $('#s-key').value.trim() }; cfg.hideWhilePlaying = $('#s-hide').checked; cfg.embedGames = $('#s-embed').checked; cfg.embedMode = $('#s-mode').value; cfg.streamMirror = $('#s-stream').checked; cfg.achPop = $('#s-achpop').checked; cfg.achPos = $('#s-achpos').value; cfg.startFullscreen = $('#s-fs').checked; cfg.shareSaves = $('#s-saves').checked; cfg.discord = { ...(cfg.discord || {}), on: $('#s-dc').checked };
     if (autoInit !== null && $('#s-auto').checked !== autoInit) { autoInit = $('#s-auto').checked; api.autostart(autoInit); } save(); };
   $('#s-raemu').innerHTML = RA_EMUS.map((x) => `<div class="raemu"><div><b>${x.n}</b> <span class="muted">${x.c}</span><br><small>${x.w}</small></div><button data-emu="${x.id}">Ouvrir ${x.n}</button></div>`).join('')
     + `<p class="muted" style="font-size:12px;margin:8px 0 0">${RA_NONE}</p>`;
@@ -4851,12 +4913,238 @@ const INST_INFO = {
   cemu: { src: 'github.com/cemu-project/Cemu', note: "Tes réglages et tes jeux installés restent en place. Cemu a besoin des <b>clés tirées de ta propre console</b> (keys.txt) pour les jeux chiffrés (.wud, .wux) : elles ne sont pas fournies. « Importer mon keys.txt » le copie au bon endroit pour Cemu. Les jeux extraits (.rpx) et .wua n'en ont généralement pas besoin.<br>Cemu est un logiciel libre (MPL-2.0), distinct d'Emuglob." },
   dolphin: { src: 'dolphin-emu.org', note: "Tes réglages et sauvegardes (Documents\\Dolphin Emulator) sont gardés. Wii et GameCube n'ont pas besoin de BIOS.<br>Dolphin est un logiciel libre (GPL-2.0+), distinct d'Emuglob." },
   ppsspp: { src: 'ppsspp.org', note: "Tes réglages et sauvegardes (dossier memstick à côté de PPSSPP) sont gardés. La PSP n'a pas besoin de BIOS.<br>PPSSPP est un logiciel libre (GPL-2.0+), distinct d'Emuglob." },
+  azahar: { src: 'github.com/azahar-emu/azahar', note: "Tes réglages et sauvegardes (dossier user à côté d'Azahar ou %APPDATA%\\Azahar) sont gardés. Les jeux doivent être <b>décryptés</b> (.3ds, .cci, .cxi, .cia).<br>Azahar est un logiciel libre (GPL-2.0), distinct d'Emuglob." },
   pcsx2: { src: 'github.com/PCSX2/pcsx2', note: "Tes réglages (Documents\\PCSX2) sont gardés. <b>Aucun BIOS n'est fourni</b> : PCSX2 a besoin du BIOS de ta propre console PS2 (à copier dans Documents\\PCSX2\\bios).<br>PCSX2 est un logiciel libre (GPL-3.0), distinct d'Emuglob." },
 };
 api.onInstProgress((p) => {   // progression des installations et des cores, dans la fenêtre ouverte
   const t = (p.core ? p.core + ' : ' : '') + (p.step === 'extract' ? 'Extraction…' : `Téléchargement… ${p.total ? Math.round(p.got * 100 / p.total) + ' %' : (p.got / 1048576).toFixed(1) + ' Mo'}`);
   const el = $('#dlg-core').open ? $('#k-state') : $('#dlg-cores').open ? $('#co-state') : $('#i-state'); if (el) el.textContent = t;
 });
+// applis système de la 3DS (Éditeur Mii, menu HOME…) trouvées dans la nand d'Azahar : ajoutées une fois à la bibliothèque
+async function syncAzApps() {
+  const az = cfg.emulators.find((e) => e.id === 'azahar');
+  if (!az || !az.exe) return;
+  const apps = await api.azApps(az.exe).catch(() => []), seen = cfg.sys3dsSeen = cfg.sys3dsSeen || [];
+  let n = 0, ch = false;
+  for (const a of apps) {
+    const g = cfg.games.find((x) => x.sys3ds === a.tid);
+    if (g) { if (g.path !== a.path) { g.path = a.path; g.missing = false; ch = true; } if (a.cover && !g.cover) { g.cover = a.cover; ch = true; } continue; }
+    if (seen.includes(a.tid)) continue;   // retirée par l'utilisateur : on ne la remet pas
+    seen.push(a.tid);
+    cfg.games.push({ ...makeGame(a.path), title: a.title, emulator: 'azahar', system: 0, core: '', cover: a.cover || '', sys3ds: a.tid });
+    n++; ch = true;
+  }
+  if (!ch) return;
+  save(); render();
+  if (n) toast(`${n} appli(s) 3DS ajoutée(s) à la bibliothèque : ${apps.filter((a) => cfg.games.some((g) => g.sys3ds === a.tid)).map((a) => a.title).slice(0, 4).join(', ')}.`);
+}
+/* ---------- Éditeur Mii (Azahar) : traits du format Mii de la 3DS (3dbrew « Mii »), aperçu dessiné par Emuglob ---------- */
+// champ = [nom, octet, taille en octets, premier bit, nb de bits]
+const MII_F = {
+  sex:[0x18,2,0,1], month:[0x18,2,1,4], day:[0x18,2,5,5], fav:[0x18,2,10,4],
+  height:[0x2e,1,0,8], build:[0x2f,1,0,8], face:[0x30,1,1,4], skin:[0x30,1,5,3], wrinkle:[0x31,1,0,4], makeup:[0x31,1,4,4],
+  hair:[0x32,1,0,8], hairCol:[0x33,1,0,3], hairFlip:[0x33,1,3,1],
+  eye:[0x34,4,0,6], eyeCol:[0x34,4,6,3], eyeSc:[0x34,4,9,4], eyeYs:[0x34,4,13,3], eyeRot:[0x34,4,16,5], eyeX:[0x34,4,21,4], eyeY:[0x34,4,25,5],
+  brow:[0x38,4,0,5], browCol:[0x38,4,5,3], browSc:[0x38,4,8,4], browYs:[0x38,4,12,3], browRot:[0x38,4,16,4], browX:[0x38,4,21,4], browY:[0x38,4,25,5],
+  nose:[0x3c,2,0,5], noseSc:[0x3c,2,5,4], noseY:[0x3c,2,9,5],
+  mouth:[0x3e,2,0,6], mouthCol:[0x3e,2,6,3], mouthSc:[0x3e,2,9,4], mouthYs:[0x3e,2,13,3], mouthY:[0x40,2,0,5], must:[0x40,2,5,3],
+  beard:[0x42,2,0,3], beardCol:[0x42,2,3,3], mustSc:[0x42,2,6,4], mustY:[0x42,2,10,5],
+  glass:[0x44,2,0,4], glassCol:[0x44,2,4,3], glassSc:[0x44,2,7,4], glassY:[0x44,2,11,5],
+  mole:[0x46,2,0,1], moleSc:[0x46,2,1,4], moleX:[0x46,2,5,5], moleY:[0x46,2,10,5],
+};
+const miiGet = (b, k) => { const [o, n, s, w] = MII_F[k]; let v = 0; for (let i = 0; i < n; i++) v += b[o + i] * 2 ** (8 * i); return Math.floor(v / 2 ** s) % 2 ** w; };
+const miiSet = (b, k, val) => { const [o, n, s, w] = MII_F[k]; let v = 0; for (let i = 0; i < n; i++) v += b[o + i] * 2 ** (8 * i);
+  const cur = Math.floor(v / 2 ** s) % 2 ** w; v += (Math.max(0, Math.min(2 ** w - 1, val)) - cur) * 2 ** s; for (let i = 0; i < n; i++) { b[o + i] = v % 256; v = Math.floor(v / 256); } };
+const MII_PAL = {
+  skin: ['#ffd8ba', '#ffb984', '#de8a52', '#ffaa8c', '#ad5129', '#632c18'],
+  hairCol: ['#1a1a1a', '#40200f', '#6a2412', '#7c3a10', '#7a7a7a', '#4e3e10', '#8a5a1c', '#d8b060'], browCol: null, beardCol: null,
+  eyeCol: ['#111', '#6c7070', '#663c2c', '#706430', '#4a6cc0', '#38704e'], mouthCol: ['#d8502e', '#e8202a', '#ff6c86', '#f09070', '#222'],
+  glassCol: ['#111', '#6a3a1a', '#c0202a', '#2050c0', '#e0b020', '#888'],
+  fav: ['#d21e14', '#ff6e19', '#ffd820', '#78d220', '#007830', '#0a48b4', '#3caade', '#f55a7d', '#7328ad', '#483818', '#e0e0e0', '#181814'],
+};
+MII_PAL.browCol = MII_PAL.beardCol = MII_PAL.hairCol;
+// réglages par onglet : [champ, libellé, max] ; un champ de MII_PAL s'affiche en pastilles
+const MII_TABS = [
+  ['Profil', [['sex', 'Sexe (0 garçon, 1 fille)', 1], ['month', 'Mois de naissance', 12], ['day', 'Jour de naissance', 31], ['fav', 'Couleur préférée'], ['height', 'Taille', 127], ['build', 'Corpulence', 127]]],
+  ['Visage', [['face', 'Forme', 11], ['skin', 'Teint'], ['wrinkle', 'Traits', 11], ['makeup', 'Maquillage', 11], ['mole', 'Grain de beauté', 1], ['moleSc', 'Taille du grain', 8], ['moleX', 'Grain : horizontal', 16], ['moleY', 'Grain : vertical', 30]]],
+  ['Cheveux', [['hair', 'Coiffure', 131], ['hairCol', 'Couleur'], ['hairFlip', 'Raie inversée', 1]]],
+  ['Yeux', [['eye', 'Forme', 59], ['eyeCol', 'Couleur'], ['eyeSc', 'Taille', 7], ['eyeYs', 'Hauteur', 6], ['eyeRot', 'Inclinaison', 7], ['eyeX', 'Écartement', 12], ['eyeY', 'Position', 18]]],
+  ['Sourcils', [['brow', 'Forme', 24], ['browCol', 'Couleur'], ['browSc', 'Taille', 8], ['browYs', 'Hauteur', 6], ['browRot', 'Inclinaison', 11], ['browX', 'Écartement', 12], ['browY', 'Position', 18]]],
+  ['Nez', [['nose', 'Forme', 17], ['noseSc', 'Taille', 8], ['noseY', 'Position', 18]]],
+  ['Bouche', [['mouth', 'Forme', 35], ['mouthCol', 'Couleur'], ['mouthSc', 'Taille', 8], ['mouthYs', 'Hauteur', 6], ['mouthY', 'Position', 18]]],
+  ['Pilosité', [['must', 'Moustache', 5], ['mustSc', 'Taille moustache', 8], ['mustY', 'Position moustache', 16], ['beard', 'Barbe', 5], ['beardCol', 'Couleur']]],
+  ['Lunettes', [['glass', 'Modèle (0 aucune)', 8], ['glassCol', 'Couleur'], ['glassSc', 'Taille', 7], ['glassY', 'Position', 20]]],
+];
+function miiSvg(b) {
+  const g = (k) => miiGet(b, k), P = MII_PAL, sk = P.skin[g('skin')] || P.skin[0], hc = P.hairCol[g('hairCol')] || '#222';
+  const h = 0.8 + g('height') / 127 * 0.4, w = 0.75 + g('build') / 127 * 0.5, fw = 46 + [0, 4, -2, 6, 2, -4, 8, 0, 4, -2, 6, 2][g('face')], fh = 54 + [0, -2, 4, 0, 6, 2, -4, 8, 2, 6, -2, 4][g('face')];
+  const ey = 92 + (g('eyeY') - 12) * 1.6, ex = 9 + g('eyeX') * 0.9, es = 0.6 + g('eyeSc') * 0.12, er = (g('eyeRot') - 4) * 5 * (1);
+  const by = 76 + (g('browY') - 10) * 1.6, bx = 9 + g('browX') * 0.9, bs = 0.6 + g('browSc') * 0.1, br = (g('browRot') - 6) * 5;
+  const ny = 102 + (g('noseY') - 9) * 1.4, ns = 0.6 + g('noseSc') * 0.1, my = 116 + (g('mouthY') - 13) * 1.4, ms = 0.6 + g('mouthSc') * 0.1;
+  const bald = g('hair') === 30 || g('hair') === 31, flip = g('hairFlip') ? -1 : 1, long = g('hair') % 3 === 0;
+  const eyes = [-1, 1].map((s) => `<g transform="translate(${100 + s * ex} ${ey}) rotate(${s * -er}) scale(${es})"><ellipse rx="5.5" ry="${6 + g('eyeYs') * 0.8}" fill="#fff" stroke="#222" stroke-width="1.2"/><circle r="3.6" fill="${P.eyeCol[g('eyeCol')] || '#111'}"/></g>`).join('');
+  const brows = [-1, 1].map((s) => `<g transform="translate(${100 + s * bx} ${by}) rotate(${s * -br}) scale(${bs})"><rect x="-8" y="-${1.5 + g('browYs') * 0.3}" width="16" height="${3 + g('browYs') * 0.6}" rx="2" fill="${P.browCol[g('browCol')] || '#222'}"/></g>`).join('');
+  const gl = g('glass') ? [-1, 1].map((s) => `<circle cx="${100 + s * ex}" cy="${ey + (g('glassY') - 10) * 0.8}" r="${8 * (0.7 + g('glassSc') * 0.08)}" fill="${g('glass') >= 6 ? 'rgba(40,40,60,.45)' : 'none'}" stroke="${P.glassCol[g('glassCol')]}" stroke-width="2"/>`).join('') + `<line x1="${100 - ex + 7}" y1="${ey}" x2="${100 + ex - 7}" y2="${ey}" stroke="${P.glassCol[g('glassCol')]}" stroke-width="2"/>` : '';
+  const must = g('must') ? `<path d="M${100 - 10 * ms} ${my - 6} q${10 * ms} -6 ${20 * ms} 0 q-${10 * ms} 3 -${20 * ms} 0z" fill="${P.beardCol[g('beardCol')]}" stroke="${P.beardCol[g('beardCol')]}" stroke-width="${2 + g('mustSc') * 0.4}"/>` : '';
+  const beard = g('beard') ? `<path d="M${100 - fw * 0.9} ${100} Q100 ${100 + fh + 12} ${100 + fw * 0.9} 100 Q100 ${my + 8} ${100 - fw * 0.9} 100z" fill="${P.beardCol[g('beardCol')]}" opacity=".95"/>` : '';
+  const mole = g('mole') ? `<circle cx="${80 + g('moleX') * 2.5}" cy="${70 + g('moleY') * 2}" r="${1 + g('moleSc') * 0.3}" fill="#3a2010"/>` : '';
+  const hair = bald ? '' : `<path d="M${100 - fw - 3} ${100 - 4} Q${100 - fw} ${100 - fh - 14} 100 ${100 - fh - 8} Q${100 + fw} ${100 - fh - 14} ${100 + fw + 3} ${100 - 4} Q${100 + flip * 30} ${100 - fh + 6} ${100 - fw - 3} ${100 - 4}z" fill="${hc}"/>`
+    + (long ? `<path d="M${100 - fw - 3} 96 L${100 - fw - 6} ${132} L${100 - fw + 6} 126z M${100 + fw + 3} 96 L${100 + fw + 6} 132 L${100 + fw - 6} 126z" fill="${hc}"/>` : '');
+  const shirt = P.fav[g('fav')] || '#d21e14';
+  return `<svg viewBox="0 0 200 300" width="200" height="300"><g transform="translate(100 300) scale(${w} ${h}) translate(-100 -300)">
+    <rect x="62" y="200" width="76" height="70" rx="22" fill="${shirt}"/><rect x="70" y="262" width="26" height="38" rx="8" fill="#2b3a66"/><rect x="104" y="262" width="26" height="38" rx="8" fill="#2b3a66"/>
+    <rect x="44" y="208" width="18" height="52" rx="9" fill="${shirt}"/><rect x="138" y="208" width="18" height="52" rx="9" fill="${shirt}"/></g>
+    <g transform="translate(100 ${300 - 100 * h - 70}) translate(-100 -100)">${long && !bald ? `<rect x="${100 - fw - 4}" y="92" width="${2 * fw + 8}" height="40" rx="14" fill="${hc}"/>` : ''}
+    <ellipse cx="100" cy="100" rx="${fw}" ry="${fh}" fill="${sk}"/>${beard}${hair}${brows}${eyes}
+    <path d="M${100 - 3 * ns} ${ny - 6 * ns} Q100 ${ny + 4 * ns} ${100 + 4 * ns} ${ny}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2" stroke-linecap="round"/>
+    ${must}<path d="M${100 - 10 * ms} ${my} Q100 ${my + (6 + g('mouthYs')) * ms} ${100 + 10 * ms} ${my}z" fill="${P.mouthCol[g('mouthCol')] || '#d8502e'}"/>${gl}${mole}</g></svg>`;
+}
+// rendu officiel du Mii par le service en ligne Mii Studio de Nintendo (format « studio », 46 octets brouillés, comme mii-js de Pretendo)
+function miiStudioUrl(b, type = 'all_body', width = 270) {
+  const g = (k) => miiGet(b, k), out = [0]; let next = 0;
+  const e = (v) => { next = (7 + (v ^ next)) % 256; out.push(next); };
+  e(g('beardCol') || 8); e(g('beard')); e(g('build')); e(g('eyeYs')); e(g('eyeCol') + 8); e(g('eyeRot')); e(g('eyeSc')); e(g('eye')); e(g('eyeX')); e(g('eyeY')); e(g('browYs'));
+  e(g('browCol') || 8); e(g('browRot')); e(g('browSc')); e(g('brow')); e(g('browX')); e(g('browY')); e(g('skin')); e(g('makeup')); e(g('face')); e(g('wrinkle')); e(g('fav')); e(g('sex'));
+  const gc = g('glassCol'); e(gc === 0 ? 8 : gc < 6 ? gc + 13 : 0); e(g('glassSc')); e(g('glass')); e(g('glassY')); e(g('hairCol') || 8); e(g('hairFlip')); e(g('hair')); e(g('height'));
+  e(g('moleSc')); e(g('mole')); e(g('moleX')); e(g('moleY')); e(g('mouthYs')); const mc = g('mouthCol'); e(mc < 4 ? mc + 19 : 0); e(g('mouthSc')); e(g('mouth')); e(g('mouthY'));
+  e(g('mustSc')); e(g('must')); e(g('mustY')); e(g('noseSc')); e(g('nose')); e(g('noseY'));
+  return `https://studio.mii.nintendo.com/miis/image.png?data=${out.map((x) => x.toString(16).padStart(2, '0')).join('')}&type=${type}&width=${width}&expression=normal&bgColor=FFFFFF00`;
+}
+const MII_BLANK = 'AwAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAAAhAQJoRBgmNEYUgRIXaA0AACkAUkhQAAAAAAAAAAAAAAAAAAAAAAAAAAA=';   // Mii par défaut de la 3DS (modèle vide)
+// choix en vignettes : chemin de l'icône Mii Studio pour la valeur v (couleurs actuelles du Mii), comme mii-js
+const MII_GRID = {
+  face: (g, v) => `face/${v}/${g('wrinkle')}/${g('makeup')}/${g('skin')}`, wrinkle: (g, v) => `face/${g('face')}/${v}/${g('makeup')}/${g('skin')}`,
+  makeup: (g, v) => `face/${g('face')}/${g('wrinkle')}/${v}/${g('skin')}`,
+  hair: (g, v) => (v === 34 || v === 57 ? `hair/${v}/${g('face')}/${g('fav')}` : `${g('hairFlip') ? 'hairflip' : 'hair'}/${v}/${g('face')}/${g('hairCol') || 8}`),
+  eye: (g, v) => `eye/${v}/${g('eyeCol') + 8}`, brow: (g, v) => `eyebrow/${v}/${g('browCol') || 8}`, nose: (g, v) => `nose/${v}/${g('skin')}`,
+  mouth: (g, v) => `mouth/${v}/${g('mouthCol') < 4 ? g('mouthCol') + 19 : 0}`, must: (g, v) => `mustache/${v}/${g('beardCol') || 8}`,
+  beard: (g, v) => `beard/${v}/${g('face')}/${g('beardCol') || 8}`, glass: (g, v) => `glass/${v}/${g('glassCol') === 0 ? 8 : g('glassCol') < 6 ? g('glassCol') + 13 : 0}`,
+};
+async function openMiiEditor() {
+  const az = cfg.emulators.find((e) => e.id === 'azahar');
+  if (!az || !az.exe) { toast("Règle d'abord Azahar (Paramètres, Installation)."); return openInstall('azahar'); }
+  const d = $('#dlg-mii');
+  let list = [], cur = null, tab = 0;   // cur = { slot, b (Uint8Array 0x5C) }
+  const fresh = () => { const b = Uint8Array.from(atob(MII_BLANK), (c) => c.charCodeAt(0)); const o = new Uint8Array(0x5c); o.set(b.slice(0, 0x5c)); return o; };
+  const nameOf = (b) => new TextDecoder('utf-16le').decode(b.slice(0x1a, 0x2e)).replace(/\0.*$/s, '');
+  // aperçu : rendu officiel en ligne, dessin d'Emuglob hors ligne ou en attendant (mise à jour groupée pendant les curseurs)
+  const draw = () => {
+    clearTimeout(draw.t);
+    const svg = miiSvg(cur.b);
+    if (!navigator.onLine) { $('#mi-prev').innerHTML = svg; return; }
+    draw.t = setTimeout(() => {
+      const img = new Image(), want = miiStudioUrl(cur.b);
+      img.onload = () => { if (draw.want === want) { $('#mi-prev').innerHTML = ''; $('#mi-prev').append(img); } };
+      img.onerror = () => { if (draw.want === want) $('#mi-prev').innerHTML = svg; };
+      draw.want = want; img.src = want; img.style.cssText = 'height:290px;width:auto;align-self:center';
+    }, 250);
+    if (!$('#mi-prev').querySelector('img')) $('#mi-prev').innerHTML = svg;
+  };
+  const ctl = () => {
+    $('#mi-tabs').innerHTML = MII_TABS.map(([t], i) => `<button class="${i === tab ? 'on' : ''}" data-t="${i}">${esc(t)}</button>`).join('');
+    const rank = ([k]) => (MII_PAL[k] ? 0 : MII_GRID[k] ? 2 : 1);   // couleurs, curseurs, puis les grilles de choix (longues)
+    $('#mi-ctl').innerHTML = [...MII_TABS[tab][1]].sort((a, b) => rank(a) - rank(b)).map(([k, lab, max]) => MII_GRID[k]
+      ? `<div class="mlab">${esc(lab)}</div><div class="mgrid" data-k="${k}">${Array.from({ length: max + 1 }, (_, i) => `<i data-k="${k}" data-v="${i}" class="${miiGet(cur.b, k) === i ? 'on' : ''}">${i}</i>`).join('')}</div>`
+      : MII_PAL[k]
+      ? `<div class="mrow"><span>${esc(lab)}</span><div class="sw">${MII_PAL[k].map((c, i) => `<i data-k="${k}" data-v="${i}" class="${miiGet(cur.b, k) === i ? 'on' : ''}" style="background:${c}"></i>`).join('')}</div></div>`
+      : `<div class="mrow"><span>${esc(lab)}</span><input type="range" min="0" max="${max}" value="${Math.min(max, miiGet(cur.b, k))}" data-k="${k}"><b>${miiGet(cur.b, k)}</b></div>`).join('');
+    // vignettes officielles (en ligne) ; hors ligne, les numéros restent
+    if (!navigator.onLine) return;
+    const g = (k) => miiGet(cur.b, k), cells = [...$('#mi-ctl').querySelectorAll('.mgrid i')], seq = ctl.seq = (ctl.seq || 0) + 1;
+    api.miiAssets(cells.map((c) => MII_GRID[c.dataset.k](g, +c.dataset.v))).then((urls) => {
+      if (seq !== ctl.seq) return;
+      // image posée dans la case tout de suite, invisible jusqu'au chargement (pas de chargement différé : il ne part pas sur une image cachée) ; si l'icône manque, rendu Mii Studio du Mii avec ce choix
+      cells.forEach((c, i) => {
+        const im = new Image(); im.alt = ''; im.style.cssText = 'position:absolute;opacity:0;width:1px;height:1px';
+        im.onload = () => { if (c.firstChild && c.firstChild.nodeType === 3) c.firstChild.remove(); im.style.cssText = ''; };
+        im.onerror = () => { im.onerror = null; const b = Uint8Array.from(cur.b); miiSet(b, c.dataset.k, +c.dataset.v); im.src = miiStudioUrl(b, 'face', 96); };
+        c.append(im); im.src = urls[i];
+      });
+    });
+  };
+  const pick = (m) => {
+    cur = m;
+    $('#mi-list').querySelectorAll('button').forEach((x) => x.classList.toggle('on', +x.dataset.s === (m.slot ?? -2)));
+    $('#mi-name').value = nameOf(cur.b); $('#mi-del').hidden = !(cur.slot >= 0);
+    draw(); ctl();
+  };
+  const load = async (sel) => {
+    const r = await api.azMiiList(az.exe);
+    if (!r.ok) { $('#mi-state').textContent = 'Échec : ' + r.error; list = []; } else { list = r.list; $('#mi-state').textContent = list.length ? `${list.length} Mii dans Azahar` : 'Aucun Mii : crée le premier.'; }
+    $('#mi-list').innerHTML = list.map((m) => `<button data-s="${m.slot}">${navigator.onLine ? `<img src="${miiStudioUrl(Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0)), 'face', 96)}" alt="" onerror="this.remove()">` : ''}${esc(m.name)}</button>`).join('');
+    const m = list.find((x) => x.slot === sel) || list[0];
+    pick(m ? { slot: m.slot, b: Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0)) } : { slot: -1, b: fresh() });
+  };
+  $('#mi-list').onclick = (e) => { const x = e.target.closest('button'); if (!x) return; const m = list.find((y) => y.slot === +x.dataset.s); if (m) pick({ slot: m.slot, b: Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0)) }); };
+  $('#mi-new').onclick = () => { const b = fresh(); new Uint8Array(Uint16Array.from('Mii', (c) => c.charCodeAt(0)).buffer).forEach((v, i) => { b[0x1a + i] = v; }); pick({ slot: -1, b }); $('#mi-name').focus(); };
+  $('#mi-tabs').onclick = (e) => { const x = e.target.closest('button'); if (x) { tab = +x.dataset.t; ctl(); } };
+  $('#mi-ctl').oninput = (e) => { const x = e.target; if (!x.dataset.k) return; miiSet(cur.b, x.dataset.k, +x.value); x.nextElementSibling.textContent = x.value; draw(); };
+  $('#mi-ctl').onclick = (e) => {
+    const x = e.target.closest('i[data-k]'); if (!x) return;
+    miiSet(cur.b, x.dataset.k, +x.dataset.v);
+    if (MII_GRID[x.dataset.k]) { x.parentElement.querySelectorAll('i.on').forEach((y) => y.classList.remove('on')); x.classList.add('on'); } else { const st = $('#mi-ctl').scrollTop; ctl(); $('#mi-ctl').scrollTop = st; }
+    draw();
+  };
+  $('#mi-name').oninput = () => { const n = $('#mi-name').value.slice(0, 10); cur.b.fill(0, 0x1a, 0x2e); for (let i = 0; i < n.length; i++) { const c = n.charCodeAt(i); cur.b[0x1a + 2 * i] = c & 255; cur.b[0x1b + 2 * i] = c >> 8; } };
+  const b64 = (b) => btoa(String.fromCharCode(...b));
+  $('#mi-save').onclick = async () => {
+    if (!$('#mi-name').value.trim()) return toast('Donne un nom à ton Mii.');
+    const r = await api.azMiiSave({ exe: az.exe, slot: cur.slot, data: b64(cur.b) });
+    if (!r.ok) return toast('Échec : ' + r.error);
+    toast(`Mii enregistré : 3DS${miiAlso(r)}.`); load(r.slot);
+  };
+  $('#mi-del').onclick = async () => {
+    if (!(cur.slot >= 0) || !confirm(`Supprimer « ${nameOf(cur.b)} » ?`)) return;
+    const r = await api.azMiiSave({ exe: az.exe, slot: cur.slot, del: true });
+    if (!r.ok) return toast('Échec : ' + r.error);
+    toast(`Mii supprimé : 3DS${miiAlso(r)}.`); load();
+  };
+  $('#mi-ok').onclick = () => d.close();
+  $('#mi-tr').onclick = async () => { await openMiiTransfer(az.exe); load(cur && cur.slot); };
+  d.showModal(); load();
+}
+// transfert de Mii d'une console à une autre (3DS = Azahar, Wii = Dolphin, Wii U = Cemu)
+function openMiiTransfer(exe) {
+  const d = $('#dlg-mtr'), CONS = [['3ds', '3DS', 'azahar'], ['wii', 'Wii', 'dolphin'], ['wiiu', 'Wii U', 'cemu']];
+  const have = (id) => { const e = cfg.emulators.find((x) => x.id === id); return !!(e && e.exe); };
+  let from = '3ds', list = [];
+  const to = new Set();
+  const seg = () => {
+    $('#mt-from').innerHTML = CONS.map(([c, n, id]) => `<button data-c="${c}" class="${c === from ? 'on' : ''}" ${have(id) ? '' : 'disabled title="Émulateur non réglé"'}>${n}</button>`).join('');
+    to.delete(from);
+    $('#mt-to').innerHTML = CONS.map(([c, n, id]) => `<button data-c="${c}" class="${to.has(c) ? 'on' : ''}" ${have(id) && c !== from ? '' : 'disabled'}>${n}</button>`).join('');
+  };
+  const load = async () => {
+    seg(); $('#mt-list').innerHTML = ''; $('#mt-state').textContent = 'Lecture…';
+    const r = await api.miiRead({ con: from, exe });
+    list = r.ok ? r.list : [];
+    $('#mt-state').textContent = r.ok ? (list.length ? '' : 'Aucun Mii sur cette console.') : 'Échec : ' + r.error;
+    $('#mt-list').innerHTML = list.map((m, i) => `<label><input type="checkbox" data-i="${i}">${navigator.onLine ? `<img src="${miiStudioUrl(Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0)), 'face', 96)}" alt="" onerror="this.remove()">` : ''}${esc(m.name)}</label>`).join('');
+  };
+  $('#mt-from').onclick = (e) => { const x = e.target.closest('button'); if (!x || x.disabled || x.dataset.c === from) return; from = x.dataset.c; load(); };
+  $('#mt-to').onclick = (e) => { const x = e.target.closest('button'); if (!x || x.disabled) return; to.has(x.dataset.c) ? to.delete(x.dataset.c) : to.add(x.dataset.c); seg(); };
+  $('#mt-all').onclick = () => { const b = [...$('#mt-list').querySelectorAll('input')], on = !b.every((x) => x.checked); b.forEach((x) => { x.checked = on; }); };
+  $('#mt-go').onclick = async () => {
+    const data = [...$('#mt-list').querySelectorAll('input:checked')].map((x) => list[+x.dataset.i].data);
+    if (!data.length) return toast('Coche au moins un Mii.');
+    if (!to.size) return toast('Choisis la console de destination.');
+    $('#mt-state').textContent = 'Transfert…';
+    const r = await api.miiTransfer({ exe, data, to: [...to] });
+    $('#mt-state').textContent = r.ok ? `${data.length} Mii transféré(s) : ${r.done.join(', ')}.` : 'Échec : ' + r.error;
+  };
+  $('#mt-ok').onclick = () => d.close();
+  d.showModal(); load();
+  return new Promise((res) => d.addEventListener('close', res, { once: true }));
+}
+// consoles où le Mii a aussi été copié (Wii = Dolphin, Wii U = Cemu), ou pourquoi pas
+const miiAlso = (r) => (r.also || []).map((x) => (/^Wii( U)?$/.test(x) ? ', ' + x : ' (' + x + ')')).join('');
+async function importMii() {
+  const az = cfg.emulators.find((e) => e.id === 'azahar');
+  if (!az || !az.exe) { toast("Règle d'abord Azahar (Paramètres, Installation)."); return openInstall('azahar'); }
+  const r = await api.azMiiImport(az.exe);
+  if (r.canceled) return;
+  toast(r.ok ? `Mii ajouté à Azahar : ${r.added.join(', ')}${miiAlso(r)}.${r.bad.length ? ` Refusé : ${r.bad.join(', ')}.` : ''}` : 'Échec : ' + r.error);
+}
 async function openInstall(id) {
   const d = $('#dlg-inst'), emu = cfg.emulators.find((e) => e.id === id), info = INST_INFO[id];
   $('#i-title').textContent = 'Installer ' + emu.name.replace(/\s*\(.*\)$/, '');
@@ -4865,7 +5153,15 @@ async function openInstall(id) {
   $('#i-new').textContent = '…';
   const show = async () => {
     $('#i-state').textContent = 'Recherche de la dernière version…'; $('#i-go').disabled = true; $('#i-go').textContent = 'Installer';
-    const st = await api.instStatus(id, emu.exe);
+    let st = await api.instStatus(id, emu.exe);
+    // pas encore réglé : Emuglob cherche une installation existante (Azahar), sinon l'utilisateur pourra l'indiquer
+    if (!st.installed && id === 'azahar' && !show.searched) {
+      show.searched = true;
+      $('#i-state').textContent = `Recherche de ${st.name} sur le PC…`;
+      const f = await api.instFind(id);
+      if (f) { emu.exe = f; save(); render(); toast(`${st.name} trouvé : ${f}`); st = await api.instStatus(id, emu.exe); syncAzApps(); }
+    }
+    $('#i-pick').hidden = id !== 'azahar' || st.installed;
     $('#i-cur').textContent = st.installed ? `${st.version ? 'Version ' + st.version : 'Version inconnue'} · ${st.exe}` : `Non installé (sera placé dans ${st.defaultDir})`;
     if (!st.ok) { $('#i-state').textContent = 'Dernière version introuvable. ' + st.error; return; }
     $('#i-new').textContent = [`Version ${st.latest}`, st.date && new Date(st.date).toLocaleDateString(LOC), st.asset + (st.size ? ` (${(st.size / 1048576).toFixed(1)} Mo)` : '')].filter(Boolean).join(' · ');
@@ -4879,10 +5175,17 @@ async function openInstall(id) {
     const r = await api.instInstall(id, emu.exe);
     if (!r.ok) { $('#i-state').textContent = 'Échec : ' + r.error; $('#i-go').disabled = false; return; }
     emu.exe = r.exe; save(); render(); if (id === 'ralibretro' && openInstall.refreshCores) openInstall.refreshCores();
+    if (id === 'azahar') syncAzApps();
     toast(`${emu.name} ${r.version} installé${r.moved ? ' dans le dossier emulators (l\'ancien dossier était protégé)' : ''}.${id === 'ralibretro' ? ' Clique sur « Cores de base » pour avoir un core par console.' : id === 'pcsx2' ? ' Pense au BIOS de ta PS2.' : ''}`);
     show();
   };
   $('#i-ok').onclick = () => d.close();
+  $('#i-pick').onclick = async () => {
+    const r = await api.instPick(id);
+    if (r.canceled) return;
+    if (!r.ok) { $('#i-state').textContent = 'Échec : ' + r.error; return; }
+    emu.exe = r.exe; save(); render(); show(); syncAzApps();
+  };
   // RALibretro installé : bouton pour les cores de base (un par console)
   const cb = $('#i-cores');
   cb.hidden = true;
@@ -5104,7 +5407,7 @@ const TUTO = [
     <li>Dans <b>Entretien</b>, les dossiers surveillés ajoutent tes nouveaux jeux à chaque démarrage. Tu peux aussi y retirer les jeux introuvables et les doublons.</li></ol>
     <div class="tip">Un jeu mal reconnu : menu « … » du jeu, Modifier, pour changer sa console ou son titre.</div>` },
   { ic:'download', t:'Installer les émulateurs', go:() => openInstall('ralibretro'), h:`<ul><li><b>RALibretro</b> lance la plupart des consoles rétro (NES, SNES, GBA, Mega Drive, PS1, N64…). Paramètres, Installation : un clic pour l'installer ou le mettre à jour.</li>
-    <li><b>PCSX2</b> (PS2), <b>Cemu</b> (Wii U), <b>Dolphin</b> (Wii / GameCube) et <b>PPSSPP</b> (PSP) s'installent pareil. PCSX2 a besoin du <b>BIOS de ta propre PS2</b>, Cemu des <b>clés de ta console</b> pour les .wud/.wux : rien de tout ça n'est fourni.</li>
+    <li><b>PCSX2</b> (PS2), <b>Cemu</b> (Wii U), <b>Dolphin</b> (Wii / GameCube), <b>PPSSPP</b> (PSP) et <b>Azahar</b> (3DS) s'installent pareil. PCSX2 a besoin du <b>BIOS de ta propre PS2</b>, Cemu des <b>clés de ta console</b> pour les .wud/.wux : rien de tout ça n'est fourni.</li>
     <li>Pour les autres (Azahar, Eden…) : pose-les dans le dossier <b>emulators</b> à côté d'Emuglob.exe (détectés seuls), ou règle leur chemin dans Paramètres, Émulateurs.</li></ul>` },
   { ic:'list', t:'Les cores', go:() => openCores(), h:`RALibretro a besoin d'un <b>core</b> par console : c'est le moteur qui émule la machine (mGBA pour la GBA, Snes9x pour la SNES…).
     <ul><li>Paramètres, Installation, <b>Cores RALibretro</b> : installer, mettre à jour ou supprimer chaque core, ou « Installer les cores de base » (un par console).</li>
@@ -5158,7 +5461,7 @@ const TUTO_EN = [
     <li>In <b>Maintenance</b>, watched folders add your new games at each startup. You can also remove missing games and duplicates there.</li></ol>
     <div class="tip">Game recognized wrong: the game's "…" menu, Edit, to change its console or title.</div>` },
   { t:'Install emulators', h:`<ul><li><b>RALibretro</b> runs most retro consoles (NES, SNES, GBA, Mega Drive, PS1, N64…). Settings, Installation: one click to install or update it.</li>
-    <li><b>PCSX2</b> (PS2), <b>Cemu</b> (Wii U), <b>Dolphin</b> (Wii / GameCube) and <b>PPSSPP</b> (PSP) install the same way. PCSX2 needs the <b>BIOS from your own PS2</b>, Cemu needs <b>your console's keys</b> for .wud/.wux: none of this is provided.</li>
+    <li><b>PCSX2</b> (PS2), <b>Cemu</b> (Wii U), <b>Dolphin</b> (Wii / GameCube), <b>PPSSPP</b> (PSP) and <b>Azahar</b> (3DS) install the same way. PCSX2 needs the <b>BIOS from your own PS2</b>, Cemu needs <b>your console's keys</b> for .wud/.wux: none of this is provided.</li>
     <li>For the others (Azahar, Eden…): put them in the <b>emulators</b> folder next to Emuglob.exe (detected automatically), or set their path in Settings, Emulators.</li></ul>` },
   { t:'Cores', h:`RALibretro needs one <b>core</b> per console: it's the engine that emulates the machine (mGBA for GBA, Snes9x for SNES…).
     <ul><li>Settings, Installation, <b>RALibretro cores</b>: install, update or delete each core, or "Install basic cores" (one per console).</li>
@@ -5253,6 +5556,7 @@ async function hintRalib() {   // première ouverture sans RALibretro : on indiq
   if (!cfg.tutoSeen) setTimeout(() => { if (!document.querySelector('dialog[open]')) openTuto(true); }, 1200);
   else setTimeout(hintRalib, 2500);
   setTimeout(proposeSaves, 6000);
+  setTimeout(syncAzApps, 3000);
   cfg.open = cfg.open || {};
   cfg.folders = cfg.folders || [];
   cfg.games.forEach((g) => {
