@@ -681,6 +681,128 @@ function azaharMii(exe) {
   fs.writeFileSync(f, miiDatabase(user || 'Mii', sysId));
   embedLog('Azahar : Mii par défaut ' + (sysId ? 'de cette console ' : '') + 'écrit (' + f + ')');
 }
+// ---------- Azahar : applis système de la 3DS (nand\title) dans la bibliothèque, et import de Mii ----------
+// Présentes seulement si l'utilisateur a mis les fichiers système de SA 3DS (Artic Setup Tool). Titres : 3dbrew « Title list ».
+// Clé = identifiant bas avec le chiffre de région remplacé par x (0 JPN, 1 USA, 2 EUR, 6 CHN, 7 KOR, 8 TWN).
+const AZ_APPS = {
+  '0002x000': ['Paramètres de la console', 'System Settings'], '0002x100': ['Téléchargement', 'Download Play'],
+  '0002x200': ["Journal d'activité", 'Activity Log'], '0002x300': ['Informations santé et sécurité', 'Health and Safety Information'],
+  '2002x300': ['Informations santé et sécurité', 'Health and Safety Information'],
+  '0002x400': ['Appareil photo Nintendo 3DS', 'Nintendo 3DS Camera'], '0002x500': ['Nintendo 3DS Sound', 'Nintendo 3DS Sound'],
+  '0002x700': ['Éditeur Mii', 'Mii Maker'], '0002x800': ['StreetPass Mii Plaza', 'StreetPass Mii Plaza'],
+  '0002x900': ['Nintendo eShop', 'Nintendo eShop'], '0002xA00': ['Transfert de données', 'System Transfer'],
+  '0002xB00': ['Nintendo Zone', 'Nintendo Zone'], '0002xD00': ['Face Raiders', 'Face Raiders'], '2002xD00': ['Face Raiders', 'Face Raiders'],
+  '0002xE00': ['Jeux RA', 'AR Games'],
+};
+const AZ_HOME = { '00008202': 1, '00008F02': 1, '00009802': 1, '0000A102': 1, '0000A902': 1, '0000B102': 1 };   // menu HOME (JPN, USA, EUR, CHN, KOR, TWN)
+const azRegionKey = (low) => (/^[0-9A-F]{8}$/.test(low) && '012678'.includes(low[4]) ? low.slice(0, 4) + 'x' + low.slice(5) : '');
+// contenu principal d'un titre installé : 1er enregistrement de contenu du .tmd, sinon le plus gros .app
+function azMainContent(dir) {
+  let names; try { names = fs.readdirSync(dir); } catch { return null; }
+  const tmd = names.find((n) => /\.tmd$/i.test(n));
+  if (tmd) {
+    try {
+      const b = fs.readFileSync(path.join(dir, tmd));
+      const sigLen = { 0x10000: 0x200, 0x10001: 0x100, 0x10002: 0x3C, 0x10003: 0x200, 0x10004: 0x100, 0x10005: 0x3C }[b.readUInt32BE(0)];
+      if (sigLen) {
+        const hdr = (4 + sigLen + 63) & ~63, chunks = hdr + 0xC4 + 64 * 0x24;
+        for (let i = 0; i < b.readUInt16BE(hdr + 0x9E) && chunks + i * 0x30 + 8 <= b.length; i++) {
+          if (b.readUInt16BE(chunks + i * 0x30 + 4) !== 0) continue;   // index 0 = programme principal
+          const f = names.find((n) => n.toLowerCase() === b.readUInt32BE(chunks + i * 0x30).toString(16).padStart(8, '0') + '.app');
+          if (f) return path.join(dir, f);
+        }
+      }
+    } catch { /* .tmd illisible */ }
+  }
+  const apps = names.filter((n) => /\.app$/i.test(n)).map((n) => path.join(dir, n));
+  return apps.sort((a, c) => fs.statSync(c).size - fs.statSync(a).size)[0] || null;
+}
+// icône et nom de l'appli (SMDH dans l'ExeFS du NCCH), seulement si le contenu n'est pas chiffré
+function azSmdh(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const rd = (pos, n) => { const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, pos); return b; };
+    const h = rd(0, 0x200);
+    if (h.toString('latin1', 0x100, 0x104) !== 'NCCH' || !(h[0x18F] & 4)) return null;   // 0x18F bit 2 = NoCrypto
+    const exefs = h.readUInt32LE(0x1A0) * 0x200, eh = rd(exefs, 0xA0);
+    for (let i = 0; i < 10; i++) {
+      if (eh.toString('latin1', i * 16, i * 16 + 8).replace(/\0+$/, '') !== 'icon') continue;
+      const s = rd(exefs + 0x200 + eh.readUInt32LE(i * 16 + 8), 0x36C0);
+      if (s.toString('latin1', 0, 4) !== 'SMDH') return null;
+      const title = (lang) => s.toString('utf16le', 8 + lang * 0x200, 8 + lang * 0x200 + 0x80).replace(/\0.*$/s, '').trim();
+      const px = Buffer.alloc(48 * 48 * 4);   // grande icône 48×48 RGB565, tuiles 8×8 en ordre Morton
+      const mort = (x, y) => { let m = 0; for (let k = 0; k < 3; k++) m |= ((x >> k) & 1) << (2 * k) | ((y >> k) & 1) << (2 * k + 1); return m; };
+      for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) {
+        const v = s.readUInt16LE(0x24C0 + (((y >> 3) * 6 + (x >> 3)) * 64 + mort(x & 7, y & 7)) * 2), o = (y * 48 + x) * 4;
+        px[o] = (v & 31) * 255 / 31; px[o + 1] = ((v >> 5) & 63) * 255 / 63; px[o + 2] = (v >> 11) * 255 / 31; px[o + 3] = 255;   // BGRA
+      }
+      return { fr: title(2), en: title(1), png: nativeImage.createFromBitmap(px, { width: 48, height: 48 }).resize({ width: 192, height: 192, quality: 'good' }).toPNG() };
+    }
+  } catch { /* fichier illisible */ } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* ignoré */ } }
+  return null;
+}
+ipcMain.handle('az:apps', (_e, exe) => {
+  const AZ = emucfg.adapters.AZ;
+  if (!exe || !AZ.match(exe) || !fs.existsSync(exe)) return [];
+  const root = path.join(azaharNand(AZ.file(exe)), 'title'), out = [], fr = L(true, false);
+  const each = (hi, keep) => { let lows = []; try { lows = fs.readdirSync(path.join(root, hi)); } catch { return; }
+    for (const low of lows.map((x) => x.toUpperCase())) {
+      const names = keep(low);
+      if (!names) continue;
+      const app0 = azMainContent(path.join(root, hi, low.toLowerCase(), 'content')) || azMainContent(path.join(root, hi, low, 'content'));
+      if (!app0) continue;
+      const sm = azSmdh(app0);
+      let cover = '';
+      if (sm && sm.png) { try { fs.mkdirSync(coverDir(), { recursive: true }); cover = path.join(coverDir(), `3ds-${hi}${low}.png`.toLowerCase()); fs.writeFileSync(cover, sm.png); } catch { cover = ''; } }
+      out.push({ tid: hi + low, title: (sm && (fr ? sm.fr : sm.en)) || names[fr ? 0 : 1], path: app0, cover });
+    } };
+  each('00040010', (low) => AZ_APPS[azRegionKey(low)]);
+  each('00040030', (low) => (AZ_HOME[low] ? ['Menu HOME', 'HOME Menu'] : null));
+  if (out.length) embedLog('Azahar : applis système trouvées : ' + out.map((a) => a.title).join(', '));
+  return out;
+});
+// Mii exporté ailleurs (format 3DS / Wii U « StoreData » : 0x5C octets, ou 0x60 avec CRC) ajouté à la base de Mii d'Azahar
+ipcMain.handle('az:miiImport', async (_e, exe) => {
+  const AZ = emucfg.adapters.AZ;
+  if (!exe || !AZ.match(exe)) return { ok: false, error: L("règle d'abord le chemin d'Azahar", 'set the Azahar path first') };
+  if (emucfg.running(exe)) return { ok: false, error: L('Azahar est ouvert : ferme-le avant.', 'Azahar is open: close it first.') };
+  const r = await dialog.showOpenDialog(win, { title: L('Mii à importer', 'Mii to import'), properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Mii', extensions: ['3dsmii', 'cfsd', 'ffsd', 'mii', 'bin', 'charinfo'] }, { name: L('Tous', 'All'), extensions: ['*'] }] });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  const nand = azaharNand(AZ.file(exe)), sysId = azaharSysId(nand);
+  const base = path.join(nand, 'data', '0'.repeat(32), 'extdata', '00048000', 'F000000B'), dir = path.join(base, 'user'), f = path.join(dir, 'CFL_DB.dat');
+  let db = null;
+  try { db = fs.readFileSync(f); } catch { /* pas encore de base */ }
+  if (db && (db.length < MII_CFRA || db.toString('latin1', 0, 4) !== 'CFOG')) return { ok: false, error: L('base de Mii d’Azahar au format inconnu', 'unknown Azahar Mii database format') };
+  if (!db) {   // comme azaharMii : dossier partagé créé comme Azahar le ferait, base vide
+    fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(path.join(base, 'metadata'))) fs.writeFileSync(path.join(base, 'metadata'), Buffer.alloc(16));
+    if (!fs.existsSync(path.join(dir, 'gamecoin.dat'))) fs.writeFileSync(path.join(dir, 'gamecoin.dat'), Buffer.from([0, 0x4f, 0, 0, 0x2a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xde, 0x07, 0x0c, 0x1d]));
+    db = miiDatabase('Mii', sysId); db.fill(0, 8, 8 + 0x5c); db.write('Emuglob', 8 + 0x48, 'utf16le');   // case 1 libre (auteur marqué pour être remplacée)
+  }
+  const added = [], bad = [];
+  for (const file of r.filePaths) {
+    let m; try { m = fs.readFileSync(file); } catch { bad.push(path.basename(file)); continue; }
+    if (m.length === 0x60 && crc16x(m, 0, 0x5e) !== m.readUInt16BE(0x5e)) { bad.push(path.basename(file)); continue; }
+    if ((m.length !== 0x5c && m.length !== 0x60) || m[0] !== 3 || !m.readUInt32BE(0x0c)) { bad.push(path.basename(file)); continue; }
+    m = Buffer.from(m.subarray(0, 0x5c));
+    if (sysId) sysId.copy(m, 4);   // Mii de cette console : le jeu le voit comme le tien
+    // case du Mii par défaut d'Emuglob en priorité, sinon 1re case libre
+    let slot = -1;
+    for (let i = 0; i < 100 && slot < 0; i++) if (db.toString('utf16le', 8 + i * 0x5c + 0x48, 8 + i * 0x5c + 0x48 + 14) === 'Emuglob') slot = i;
+    for (let i = 0; i < 100 && slot < 0; i++) if (!db.readUInt32BE(8 + i * 0x5c + 0x0c)) slot = i;
+    if (slot < 0) return { ok: false, error: L('la base de Mii est pleine (100)', 'the Mii database is full (100)') };
+    m.copy(db, 8 + slot * 0x5c);
+    added.push(m.toString('utf16le', 0x1a, 0x2e).replace(/\0.*$/s, '') || 'Mii');
+  }
+  if (!added.length) return { ok: false, error: L('aucun Mii 3DS / Wii U valide (fichier de 92 ou 96 octets attendu ; les QR codes ne sont pas pris en charge)', 'no valid 3DS / Wii U Mii (92 or 96-byte file expected; QR codes are not supported)') };
+  miiSeal(db, 0, MII_CFRA);
+  try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch { /* copie facultative */ }
+  fs.writeFileSync(f, db);
+  embedLog(`Azahar : Mii importé(s) : ${added.join(', ')}${bad.length ? ' ; refusés : ' + bad.join(', ') : ''}`);
+  return { ok: true, added, bad };
+});
 ipcMain.handle('emulang:apply', (_e, exes) => {
   const out = [];
   for (const exe of [...new Set((exes || []).filter((x) => typeof x === 'string' && x && fs.existsSync(x)))]) {

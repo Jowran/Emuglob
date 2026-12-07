@@ -3440,6 +3440,7 @@ const SET_ITEMS = [
   { g:'inst', ic:'download', t:'Dolphin', s:'Wii / GameCube · installer ou mettre à jour', act:() => openInstall('dolphin') },
   { g:'inst', ic:'download', t:'PPSSPP', s:'PSP · installer ou mettre à jour', act:() => openInstall('ppsspp') },
   { g:'inst', ic:'download', t:'Azahar', s:'Nintendo 3DS · installer ou mettre à jour', act:() => openInstall('azahar') },
+  { g:'jeu', ic:'user', t:'Importer un Mii', s:'Nintendo 3DS · ajouter un Mii à Azahar', act:() => importMii() },
   { g:'inst', ic:'download', t:'Cores RALibretro', s:'Un core par console · installer, mettre à jour', act:() => openCores() },
   { g:'ctl', ic:'gamepad', t:'Contrôles', s:'Touches et raccourcis par émulateur', act:() => openControls() },
   { g:'ctl', ic:'screens', t:'Écrans DS en jeu', get s() { const k = dsKeyName(); return k ? `Touche ${k} · l'un sur l'autre ou côte à côte` : 'Pas de touche · bouton Écrans seulement'; }, act:() => openDsKey(), keep:true },
@@ -4859,6 +4860,31 @@ api.onInstProgress((p) => {   // progression des installations et des cores, dan
   const t = (p.core ? p.core + ' : ' : '') + (p.step === 'extract' ? 'Extraction…' : `Téléchargement… ${p.total ? Math.round(p.got * 100 / p.total) + ' %' : (p.got / 1048576).toFixed(1) + ' Mo'}`);
   const el = $('#dlg-core').open ? $('#k-state') : $('#dlg-cores').open ? $('#co-state') : $('#i-state'); if (el) el.textContent = t;
 });
+// applis système de la 3DS (Éditeur Mii, menu HOME…) trouvées dans la nand d'Azahar : ajoutées une fois à la bibliothèque
+async function syncAzApps() {
+  const az = cfg.emulators.find((e) => e.id === 'azahar');
+  if (!az || !az.exe) return;
+  const apps = await api.azApps(az.exe).catch(() => []), seen = cfg.sys3dsSeen = cfg.sys3dsSeen || [];
+  let n = 0, ch = false;
+  for (const a of apps) {
+    const g = cfg.games.find((x) => x.sys3ds === a.tid);
+    if (g) { if (g.path !== a.path) { g.path = a.path; g.missing = false; ch = true; } if (a.cover && !g.cover) { g.cover = a.cover; ch = true; } continue; }
+    if (seen.includes(a.tid)) continue;   // retirée par l'utilisateur : on ne la remet pas
+    seen.push(a.tid);
+    cfg.games.push({ ...makeGame(a.path), title: a.title, emulator: 'azahar', system: 0, core: '', cover: a.cover || '', sys3ds: a.tid });
+    n++; ch = true;
+  }
+  if (!ch) return;
+  save(); render();
+  if (n) toast(`${n} appli(s) 3DS ajoutée(s) à la bibliothèque : ${apps.filter((a) => cfg.games.some((g) => g.sys3ds === a.tid)).map((a) => a.title).slice(0, 4).join(', ')}.`);
+}
+async function importMii() {
+  const az = cfg.emulators.find((e) => e.id === 'azahar');
+  if (!az || !az.exe) { toast("Règle d'abord Azahar (Paramètres, Installation)."); return openInstall('azahar'); }
+  const r = await api.azMiiImport(az.exe);
+  if (r.canceled) return;
+  toast(r.ok ? `Mii ajouté à Azahar : ${r.added.join(', ')}.${r.bad.length ? ` Refusé : ${r.bad.join(', ')}.` : ''}` : 'Échec : ' + r.error);
+}
 async function openInstall(id) {
   const d = $('#dlg-inst'), emu = cfg.emulators.find((e) => e.id === id), info = INST_INFO[id];
   $('#i-title').textContent = 'Installer ' + emu.name.replace(/\s*\(.*\)$/, '');
@@ -4873,7 +4899,7 @@ async function openInstall(id) {
       show.searched = true;
       $('#i-state').textContent = `Recherche de ${st.name} sur le PC…`;
       const f = await api.instFind(id);
-      if (f) { emu.exe = f; save(); render(); toast(`${st.name} trouvé : ${f}`); st = await api.instStatus(id, emu.exe); }
+      if (f) { emu.exe = f; save(); render(); toast(`${st.name} trouvé : ${f}`); st = await api.instStatus(id, emu.exe); syncAzApps(); }
     }
     $('#i-pick').hidden = id !== 'azahar' || st.installed;
     $('#i-cur').textContent = st.installed ? `${st.version ? 'Version ' + st.version : 'Version inconnue'} · ${st.exe}` : `Non installé (sera placé dans ${st.defaultDir})`;
@@ -4889,6 +4915,7 @@ async function openInstall(id) {
     const r = await api.instInstall(id, emu.exe);
     if (!r.ok) { $('#i-state').textContent = 'Échec : ' + r.error; $('#i-go').disabled = false; return; }
     emu.exe = r.exe; save(); render(); if (id === 'ralibretro' && openInstall.refreshCores) openInstall.refreshCores();
+    if (id === 'azahar') syncAzApps();
     toast(`${emu.name} ${r.version} installé${r.moved ? ' dans le dossier emulators (l\'ancien dossier était protégé)' : ''}.${id === 'ralibretro' ? ' Clique sur « Cores de base » pour avoir un core par console.' : id === 'pcsx2' ? ' Pense au BIOS de ta PS2.' : ''}`);
     show();
   };
@@ -4897,7 +4924,7 @@ async function openInstall(id) {
     const r = await api.instPick(id);
     if (r.canceled) return;
     if (!r.ok) { $('#i-state').textContent = 'Échec : ' + r.error; return; }
-    emu.exe = r.exe; save(); render(); show();
+    emu.exe = r.exe; save(); render(); show(); syncAzApps();
   };
   // RALibretro installé : bouton pour les cores de base (un par console)
   const cb = $('#i-cores');
@@ -5269,6 +5296,7 @@ async function hintRalib() {   // première ouverture sans RALibretro : on indiq
   if (!cfg.tutoSeen) setTimeout(() => { if (!document.querySelector('dialog[open]')) openTuto(true); }, 1200);
   else setTimeout(hintRalib, 2500);
   setTimeout(proposeSaves, 6000);
+  setTimeout(syncAzApps, 3000);
   cfg.open = cfg.open || {};
   cfg.folders = cfg.folders || [];
   cfg.games.forEach((g) => {
