@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('api', {
   pickExe: () => ipcRenderer.invoke('dialog:exe'),
   instStatus: (id, exe) => ipcRenderer.invoke('inst:status', { id, exe }),
   instInstall: (id, exe) => ipcRenderer.invoke('inst:install', { id, exe }),
+  instFind: (id) => ipcRenderer.invoke('inst:find', id),
+  instPick: (id) => ipcRenderer.invoke('inst:pick', id),
   wiiuSaveList: (q) => ipcRenderer.invoke('wiiusave:list', q),
   wiiuSaveSnap: (q) => ipcRenderer.invoke('wiiusave:snap', q),
   wiiuSaveRestore: (q) => ipcRenderer.invoke('wiiusave:restore', q),

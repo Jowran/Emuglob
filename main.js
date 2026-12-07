@@ -899,6 +899,45 @@ ipcMain.handle('inst:status', async (_e, { id, exe }) => {
   } catch (e) { out.ok = false; out.error = e.message; }
   return out;
 });
+// émulateur déjà installé ailleurs : recherche dans le dossier emulators, Program Files, AppData, et 3 niveaux sous la racine de chaque disque
+// (ex. G:\2Emu\Azahar\azahar.exe). Limité à quelques secondes ; sinon l'utilisateur indique l'exe lui-même.
+const SKIP_DIRS = /^(\$.*|windows|system volume information|programdata|recovery|perflogs|msocache|config\.msi|node_modules|\.git|cores|saves|system|shaders|cache|user|nand|sdmc|locales|resources|plugins|languages|steamapps|windowsapps)$/i;
+ipcMain.handle('inst:find', async (_e, id) => {
+  const ins = INSTALLERS[id];
+  if (!ins) return '';
+  const det = emucfg.detect(emuBase())[id];
+  if (det && isInstExe(id, det)) return det;
+  if (process.platform !== 'win32') return '';
+  const env = process.env, end = Date.now() + 6000;
+  const near = [env.ProgramFiles, env['ProgramFiles(x86)'], env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs'), env.LOCALAPPDATA, env.APPDATA,
+    env.USERPROFILE && path.join(env.USERPROFILE, 'Desktop'), env.USERPROFILE && path.join(env.USERPROFILE, 'Downloads'), env.USERPROFILE && path.join(env.USERPROFILE, 'Documents')]
+    .filter(Boolean).map((d) => [d, 1]);
+  const drives = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l) => l + ':\\').filter((d) => { try { return fs.existsSync(d); } catch { return false; } }).map((d) => [d, 3]);
+  const hint = new RegExp(ins.dir.replace(/\W/g, ''), 'i');
+  const walk = async (dir, depth) => {
+    if (Date.now() > end) return null;
+    let ents;
+    try { ents = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return null; }
+    for (const e of ents) if (e.isFile() && ins.exes.includes(e.name.toLowerCase())) return path.join(dir, e.name);
+    if (!depth) return null;
+    const subs = ents.filter((e) => e.isDirectory() && !SKIP_DIRS.test(e.name));
+    subs.sort((a, b) => hint.test(b.name) - hint.test(a.name) || /emu/i.test(b.name) - /emu/i.test(a.name));   // dossiers « Azahar », « Emu… » d'abord
+    for (const e of subs) { const f = await walk(path.join(dir, e.name), depth - 1); if (f) return f; }
+    return null;
+  };
+  for (const [d, depth] of [...near, ...drives]) { const f = await walk(d, depth); if (f) { embedLog(`${ins.name} trouvé : ${f}`); return f; } }
+  return '';
+});
+// l'utilisateur indique l'exe de son émulateur déjà installé
+ipcMain.handle('inst:pick', async (_e, id) => {
+  const ins = INSTALLERS[id];
+  if (!ins) return { ok: false };
+  const r = await dialog.showOpenDialog(win, { title: L(`Où est ${ins.exes[0]} ?`, `Where is ${ins.exes[0]}?`), properties: ['openFile'], filters: [{ name: ins.exes[0], extensions: ['exe'] }] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  const f = r.filePaths[0];
+  if (!isInstExe(id, f)) return { ok: false, error: L(`ce n'est pas ${ins.exes.join(' ou ')}`, `this is not ${ins.exes.join(' or ')}`) };
+  return { ok: true, exe: f };
+});
 // extraction : 7za.exe intégré à Emuglob (7-Zip, LGPL, lit zip et 7z) copié hors de l'asar pour pouvoir le lancer,
 // puis tar.exe de Windows 10+, 7-Zip installé, PowerShell (zip) ; hors Windows : EMUGLOB_7ZA, unzip ou 7z (tests)
 function bundled7za() {

@@ -1111,7 +1111,7 @@
   <label id="i-src">Dernière version</label><div id="i-new">…</div>
   <div id="i-state" style="margin-top:12px;color:var(--muted);min-height:1.2em"></div>
   <div id="i-note" style="color:var(--muted);font-size:12px;margin-top:10px;line-height:1.5"></div>
-  <div class="row"><button id="i-ok" style="margin-right:auto">Fermer</button><button id="i-cores" hidden>Cores de base</button><button id="i-keys" hidden>Importer mon keys.txt</button><button id="i-go" style="background:#5b46d6">Installer</button></div>
+  <div class="row"><button id="i-ok" style="margin-right:auto">Fermer</button><button id="i-cores" hidden>Cores de base</button><button id="i-keys" hidden>Importer mon keys.txt</button><button id="i-pick" hidden>Déjà installé ?</button><button id="i-go" style="background:#5b46d6">Installer</button></div>
 </dialog>
 
 <dialog id="dlg-fsav">
@@ -4867,7 +4867,15 @@ async function openInstall(id) {
   $('#i-new').textContent = '…';
   const show = async () => {
     $('#i-state').textContent = 'Recherche de la dernière version…'; $('#i-go').disabled = true; $('#i-go').textContent = 'Installer';
-    const st = await api.instStatus(id, emu.exe);
+    let st = await api.instStatus(id, emu.exe);
+    // pas encore réglé : Emuglob cherche une installation existante (Azahar), sinon l'utilisateur pourra l'indiquer
+    if (!st.installed && id === 'azahar' && !show.searched) {
+      show.searched = true;
+      $('#i-state').textContent = `Recherche de ${st.name} sur le PC…`;
+      const f = await api.instFind(id);
+      if (f) { emu.exe = f; save(); render(); toast(`${st.name} trouvé : ${f}`); st = await api.instStatus(id, emu.exe); }
+    }
+    $('#i-pick').hidden = id !== 'azahar' || st.installed;
     $('#i-cur').textContent = st.installed ? `${st.version ? 'Version ' + st.version : 'Version inconnue'} · ${st.exe}` : `Non installé (sera placé dans ${st.defaultDir})`;
     if (!st.ok) { $('#i-state').textContent = 'Dernière version introuvable. ' + st.error; return; }
     $('#i-new').textContent = [`Version ${st.latest}`, st.date && new Date(st.date).toLocaleDateString(LOC), st.asset + (st.size ? ` (${(st.size / 1048576).toFixed(1)} Mo)` : '')].filter(Boolean).join(' · ');
@@ -4885,6 +4893,12 @@ async function openInstall(id) {
     show();
   };
   $('#i-ok').onclick = () => d.close();
+  $('#i-pick').onclick = async () => {
+    const r = await api.instPick(id);
+    if (r.canceled) return;
+    if (!r.ok) { $('#i-state').textContent = 'Échec : ' + r.error; return; }
+    emu.exe = r.exe; save(); render(); show();
+  };
   // RALibretro installé : bouton pour les cores de base (un par console)
   const cb = $('#i-cores');
   cb.hidden = true;
