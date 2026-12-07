@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('api', {
   instFind: (id) => ipcRenderer.invoke('inst:find', id),
   instPick: (id) => ipcRenderer.invoke('inst:pick', id),
   azApps: (exe) => ipcRenderer.invoke('az:apps', exe),
+  azMiiImport: (exe) => ipcRenderer.invoke('az:miiImport', exe),
   wiiuSaveList: (q) => ipcRenderer.invoke('wiiusave:list', q),
   wiiuSaveSnap: (q) => ipcRenderer.invoke('wiiusave:snap', q),
   wiiuSaveRestore: (q) => ipcRenderer.invoke('wiiusave:restore', q),

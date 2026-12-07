@@ -3440,6 +3440,7 @@ const SET_ITEMS = [
   { g:'inst', ic:'download', t:'Dolphin', s:'Wii / GameCube · installer ou mettre à jour', act:() => openInstall('dolphin') },
   { g:'inst', ic:'download', t:'PPSSPP', s:'PSP · installer ou mettre à jour', act:() => openInstall('ppsspp') },
   { g:'inst', ic:'download', t:'Azahar', s:'Nintendo 3DS · installer ou mettre à jour', act:() => openInstall('azahar') },
+  { g:'jeu', ic:'user', t:'Importer un Mii', s:'Nintendo 3DS · ajouter un Mii à Azahar', act:() => importMii() },
   { g:'inst', ic:'download', t:'Cores RALibretro', s:'Un core par console · installer, mettre à jour', act:() => openCores() },
   { g:'ctl', ic:'gamepad', t:'Contrôles', s:'Touches et raccourcis par émulateur', act:() => openControls() },
   { g:'ctl', ic:'screens', t:'Écrans DS en jeu', get s() { const k = dsKeyName(); return k ? `Touche ${k} · l'un sur l'autre ou côte à côte` : 'Pas de touche · bouton Écrans seulement'; }, act:() => openDsKey(), keep:true },
@@ -4876,6 +4877,13 @@ async function syncAzApps() {
   if (!ch) return;
   save(); render();
   if (n) toast(`${n} appli(s) 3DS ajoutée(s) à la bibliothèque : ${apps.filter((a) => cfg.games.some((g) => g.sys3ds === a.tid)).map((a) => a.title).slice(0, 4).join(', ')}.`);
+}
+async function importMii() {
+  const az = cfg.emulators.find((e) => e.id === 'azahar');
+  if (!az || !az.exe) { toast("Règle d'abord Azahar (Paramètres, Installation)."); return openInstall('azahar'); }
+  const r = await api.azMiiImport(az.exe);
+  if (r.canceled) return;
+  toast(r.ok ? `Mii ajouté à Azahar : ${r.added.join(', ')}.${r.bad.length ? ` Refusé : ${r.bad.join(', ')}.` : ''}` : 'Échec : ' + r.error);
 }
 async function openInstall(id) {
   const d = $('#dlg-inst'), emu = cfg.emulators.find((e) => e.id === id), info = INST_INFO[id];
