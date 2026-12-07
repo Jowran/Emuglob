@@ -41,9 +41,6 @@ Windows 10 / 11 · 64-bit · English and French · [Download](../../releases/lat
 
 ### RetroAchievements
 - **Emuglob pop-ups** over the game when you unlock an achievement, the same for every emulator (default). You can switch back to each emulator's own notifications in Settings, RetroAchievements.
-
-  <img src="docs/popup-succes.png" width="460" alt="Achievement pop-up">
-
 - Achievements button in game: list, progress and what is left.
 - **Subsets**: pick the set at launch, the patch (.xdelta, .bps, .ips) is applied automatically.
 - Game recognition by hash (cartridges, DS) then by title.

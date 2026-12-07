@@ -41,9 +41,6 @@ Windows 10 / 11 · 64 bits · en français et en anglais · [Télécharger](../.
 
 ### RetroAchievements
 - **Pop-ups Emuglob** au-dessus du jeu quand tu débloques un succès, les mêmes pour tous les émulateurs (par défaut). Tu peux revenir aux notifications de base de chaque émulateur dans Paramètres, RetroAchievements.
-
-  <img src="docs/popup-succes.png" width="460" alt="Pop-up de succès">
-
 - Bouton Succès en jeu : liste, progression et ce qui reste.
 - **Subsets** : choix au lancement, patch (.xdelta, .bps, .ips) appliqué tout seul.
 - Reconnaissance des jeux par empreinte (cartouches, DS) puis par titre.
