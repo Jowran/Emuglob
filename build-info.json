@@ -1,13 +1,14 @@
 {
- "built": "2026-12-07T08:41:14Z",
+ "built": "2026-12-07T09:17:21Z",
  "sha256": {
   "discid.js": "65cca6260dcb4b0fa0f1575f6fd739a3b5c261cca3bd96bbae9a92c561250b7f",
   "discord.js": "2f4c2026480238e527b72fffbfe07f3cb8abc7a3e7acc299944e478f24505d5a",
   "emucfg.js": "c6e39a717cd851e9ac18d7003959da6faf52c40c68096933eb3a228e6cdeb56e",
   "emulang.js": "a2861937428ed6283e062c9d40dbe5d4291c3c9b4ddbf1eb09b8e2620c6cd022",
-  "i18n.js": "6af4422f8352372ef8f45b2129c447194fe35ce2b095631cac09176188f293ab",
-  "index.html": "a61d985530c6236f3b4e600029f5d492748e9571f04dec88f494c313df7340cf",
-  "main.js": "3243c0511726c3fceeaf5f201a61d2bcbca9ff2b4fd16db4639fa34dd2149f50",
+  "i18n.js": "7978068e2c24f9aaf6e514c366ec6b1c3ccc811443a5b11f9c6c5254a88bc1dd",
+  "index.html": "054856ae4b8726a997ef4b8dc233dae7f5a36ad4c4c26f4427070bb62d03454b",
+  "main.js": "83b6ae27cb18dfc08b4a613156dbc421a0a74fcb456b71bc652a512229503c11",
+  "miiconv.js": "3ce2e08796459fcae63e800b9ce13b43f27959457846deee71647dc8383a107b",
   "package.json": "813b4c5a3a23f7ed69412a404fcb9b3ff2d938ec045f37862f7388f0b2c80695",
   "preload.js": "ab8a972916212ef7ee91173337096c284bcf34b2df7f421d70b198d12cd6c41b",
   "romhash.js": "0e2b2d8f3e1e8ee253ab9dcaa1bc9f1dd95bc5f0f910daa6e4e33aa9b6c5d7bb",
@@ -18,6 +19,7 @@
   "tools/apply-update.js": "352f897507081482d71dbe0e057e51da95bcc935aa96dcd634aa45797ad4c8ff",
   "tools/fake-embed.js": "c7e055589c611af7b4cd9366a0ea8616f7fe900c61cb687fdc506badaa3d0a0d",
   "tools/make-build-info.js": "b1bf6df664768a310b8b8f235df56c757440f76c0df06c8958ccb08a494de842",
+  "tools/miijs-LICENSE.txt": "d22f7c46c781b937cebfa467d8c6b9ff344ea1bc51f08f767039466a2f2d6ec4",
   "tools/xdelta3-LICENSE.txt": "b4e648224e005c575bc9aa3323d1e8b8c36732d6c0eb09e68ead70b0e804b995",
   "tools/xdelta3.exe": "6855c01cf4a1662ba421e6f95370cf9afa2b3ab6c148473c63efe60d634dfb9a"
  }
