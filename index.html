@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Emuglob</title>
 <script src="i18n.js"></script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://media.retroachievements.org https://static.retroachievements.org https://retroachievements.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://studio.mii.nintendo.com https://media.retroachievements.org https://static.retroachievements.org https://retroachievements.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <style>
   :root { --t:clamp(110px,9vw,150px); --T:clamp(200px,17.3vw,290px); --muted:#b9b4d4; --glass:rgba(24,18,48,.6); --glow:rgba(95,180,255,.75); }
   * { box-sizing:border-box; }
@@ -214,6 +214,7 @@
   #mi-list { display:flex; flex-direction:column; gap:4px; max-height:56vh; overflow:auto; }
   #mi-list button { text-align:left; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,.06); border:0; color:inherit; font:inherit; cursor:pointer; }
   #mi-list button.on { background:#5b46d6; color:#fff; }
+  #mi-list button { display:flex; align-items:center; gap:8px; } #mi-list img { width:30px; height:30px; flex:none; }
   #mi-prev { background:rgba(255,255,255,.05); border-radius:14px; display:flex; align-items:flex-end; justify-content:center; height:300px; }
   #mi-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
   #mi-tabs button { padding:5px 10px; font-size:12px; }
@@ -1131,7 +1132,7 @@
     <div><div id="mi-prev"></div><label>Nom</label><input id="mi-name" maxlength="10"></div>
     <div><div id="mi-tabs"></div><div id="mi-ctl"></div></div>
   </div>
-  <div id="mi-note" style="color:var(--muted);font-size:12px;margin-top:10px">Aperçu simplifié dessiné par Emuglob : les formes exactes (coiffure n° 33, yeux n° 2…) sont celles de la 3DS, visibles en jeu.</div>
+  <div id="mi-note" style="color:var(--muted);font-size:12px;margin-top:10px">Aperçu officiel par le service Mii Studio de Nintendo (internet requis : les traits du Mii y sont envoyés). Hors ligne, aperçu simplifié dessiné par Emuglob.</div>
   <div class="row"><button id="mi-ok" style="margin-right:auto">Fermer</button><button id="mi-del">Supprimer</button><button id="mi-save" style="background:#5b46d6">Enregistrer</button></div>
 </dialog>
 
@@ -4970,6 +4971,17 @@ function miiSvg(b) {
     <path d="M${100 - 3 * ns} ${ny - 6 * ns} Q100 ${ny + 4 * ns} ${100 + 4 * ns} ${ny}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2" stroke-linecap="round"/>
     ${must}<path d="M${100 - 10 * ms} ${my} Q100 ${my + (6 + g('mouthYs')) * ms} ${100 + 10 * ms} ${my}z" fill="${P.mouthCol[g('mouthCol')] || '#d8502e'}"/>${gl}${mole}</g></svg>`;
 }
+// rendu officiel du Mii par le service en ligne Mii Studio de Nintendo (format « studio », 46 octets brouillés, comme mii-js de Pretendo)
+function miiStudioUrl(b, type = 'all_body', width = 270) {
+  const g = (k) => miiGet(b, k), out = [0]; let next = 0;
+  const e = (v) => { next = (7 + (v ^ next)) % 256; out.push(next); };
+  e(g('beardCol') || 8); e(g('beard')); e(g('build')); e(g('eyeYs')); e(g('eyeCol') + 8); e(g('eyeRot')); e(g('eyeSc')); e(g('eye')); e(g('eyeX')); e(g('eyeY')); e(g('browYs'));
+  e(g('browCol') || 8); e(g('browRot')); e(g('browSc')); e(g('brow')); e(g('browX')); e(g('browY')); e(g('skin')); e(g('makeup')); e(g('face')); e(g('wrinkle')); e(g('fav')); e(g('sex'));
+  const gc = g('glassCol'); e(gc === 0 ? 8 : gc < 6 ? gc + 13 : 0); e(g('glassSc')); e(g('glass')); e(g('glassY')); e(g('hairCol') || 8); e(g('hairFlip')); e(g('hair')); e(g('height'));
+  e(g('moleSc')); e(g('mole')); e(g('moleX')); e(g('moleY')); e(g('mouthYs')); const mc = g('mouthCol'); e(mc < 4 ? mc + 19 : 0); e(g('mouthSc')); e(g('mouth')); e(g('mouthY'));
+  e(g('mustSc')); e(g('must')); e(g('mustY')); e(g('noseSc')); e(g('nose')); e(g('noseY'));
+  return `https://studio.mii.nintendo.com/miis/image.png?data=${out.map((x) => x.toString(16).padStart(2, '0')).join('')}&type=${type}&width=${width}&expression=normal&bgColor=FFFFFF00`;
+}
 const MII_BLANK = 'AwAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAAAhAQJoRBgmNEYUgRIXaA0AACkAUkhQAAAAAAAAAAAAAAAAAAAAAAAAAAA=';   // Mii par défaut de la 3DS (modèle vide)
 async function openMiiEditor() {
   const az = cfg.emulators.find((e) => e.id === 'azahar');
@@ -4978,7 +4990,19 @@ async function openMiiEditor() {
   let list = [], cur = null, tab = 0;   // cur = { slot, b (Uint8Array 0x5C) }
   const fresh = () => { const b = Uint8Array.from(atob(MII_BLANK), (c) => c.charCodeAt(0)); const o = new Uint8Array(0x5c); o.set(b.slice(0, 0x5c)); return o; };
   const nameOf = (b) => new TextDecoder('utf-16le').decode(b.slice(0x1a, 0x2e)).replace(/\0.*$/s, '');
-  const draw = () => { $('#mi-prev').innerHTML = miiSvg(cur.b); };
+  // aperçu : rendu officiel en ligne, dessin d'Emuglob hors ligne ou en attendant (mise à jour groupée pendant les curseurs)
+  const draw = () => {
+    clearTimeout(draw.t);
+    const svg = miiSvg(cur.b);
+    if (!navigator.onLine) { $('#mi-prev').innerHTML = svg; return; }
+    draw.t = setTimeout(() => {
+      const img = new Image(), want = miiStudioUrl(cur.b);
+      img.onload = () => { if (draw.want === want) { $('#mi-prev').innerHTML = ''; $('#mi-prev').append(img); } };
+      img.onerror = () => { if (draw.want === want) $('#mi-prev').innerHTML = svg; };
+      draw.want = want; img.src = want; img.style.cssText = 'height:290px;width:auto;align-self:center';
+    }, 250);
+    if (!$('#mi-prev').querySelector('img')) $('#mi-prev').innerHTML = svg;
+  };
   const ctl = () => {
     $('#mi-tabs').innerHTML = MII_TABS.map(([t], i) => `<button class="${i === tab ? 'on' : ''}" data-t="${i}">${esc(t)}</button>`).join('');
     $('#mi-ctl').innerHTML = MII_TABS[tab][1].map(([k, lab, max]) => MII_PAL[k]
@@ -4994,7 +5018,7 @@ async function openMiiEditor() {
   const load = async (sel) => {
     const r = await api.azMiiList(az.exe);
     if (!r.ok) { $('#mi-state').textContent = 'Échec : ' + r.error; list = []; } else { list = r.list; $('#mi-state').textContent = list.length ? `${list.length} Mii dans Azahar` : 'Aucun Mii : crée le premier.'; }
-    $('#mi-list').innerHTML = list.map((m) => `<button data-s="${m.slot}">${esc(m.name)}</button>`).join('');
+    $('#mi-list').innerHTML = list.map((m) => `<button data-s="${m.slot}">${navigator.onLine ? `<img src="${miiStudioUrl(Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0)), 'face', 96)}" alt="" onerror="this.remove()">` : ''}${esc(m.name)}</button>`).join('');
     const m = list.find((x) => x.slot === sel) || list[0];
     pick(m ? { slot: m.slot, b: Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0)) } : { slot: -1, b: fresh() });
   };
