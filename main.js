@@ -781,7 +781,7 @@ ipcMain.handle('game:launch', (_e, { exe, args, gameId, hide, embed, rect, mode,
 // contrôles et raccourcis des émulateurs, édités dans leurs fichiers de configuration
 const emuBase = () => (app.isPackaged ? path.dirname(process.execPath) : path.join(__dirname, '..'));
 ipcMain.handle('emus:detect', () => ({ found: emucfg.detect(emuBase()), dir: path.join(emuBase(), 'emulators') }));
-// ---------- installation / mise à jour d'émulateurs depuis leurs sources officielles (RALibretro, PCSX2, Cemu, Dolphin, PPSSPP) ----------
+// ---------- installation / mise à jour d'émulateurs depuis leurs sources officielles (RALibretro, PCSX2, Cemu, Dolphin, PPSSPP, Azahar) ----------
 const RAL_REPO = 'RetroAchievements/RALibretro';
 function exeVersion(exe) {   // version inscrite dans l'exécutable Windows
   return new Promise((resolve) => {
@@ -861,12 +861,28 @@ async function latestPpsspp() {
   try { const h = await fetch(url, { method: 'HEAD', headers: { 'User-Agent': 'Emuglob' }, signal: AbortSignal.timeout(15000) }); size = Number(h.headers.get('content-length')) || 0; } catch { /* taille inconnue */ }
   return { tag: 'v' + v, latest: v, date: '', size, asset: { name: 'ppsspp_win-' + v + '.zip', browser_download_url: url, size } };
 }
+// Azahar (3DS) : Releases GitHub ; archive portable « azahar-windows-msvc-2127.1.zip » (pas l'installeur, pas les cores libretro)
+async function latestAzahar() {
+  const rel = await (await ghFetch(process.env.EMUGLOB_AZAHAR_API || 'https://api.github.com/repos/azahar-emu/azahar/releases/latest')).json();
+  const ok = (rel.assets || []).filter((a) => /windows/i.test(a.name) && /\.(zip|7z)$/i.test(a.name) && !/libretro|installer|setup|symbol|debug|pdb|arm64/i.test(a.name));
+  const asset = ok.find((a) => /msvc/i.test(a.name) && /\.zip$/i.test(a.name)) || ok.find((a) => /\.zip$/i.test(a.name)) || ok[0];
+  if (!asset) throw new Error(`pas d'archive Windows dans la version ${rel.tag_name} (fichiers : ${(rel.assets || []).map((x) => x.name).join(', ') || 'aucun'})`);
+  return fromGithubRelease(rel, asset);
+}
 const INSTALLERS = {
   ralibretro: { name: 'RALibretro', dir: 'RALibretro', exes: ['ralibretro.exe'], latest: latestRalib },
   pcsx2: { name: 'PCSX2', dir: 'PCSX2', exes: ['pcsx2-qt.exe', 'pcsx2.exe'], latest: latestPcsx2 },
   cemu: { name: 'Cemu', dir: 'Cemu', exes: ['cemu.exe'], latest: latestCemu },
   dolphin: { name: 'Dolphin', dir: 'Dolphin', exes: ['dolphin.exe'], latest: latestDolphin },
   ppsspp: { name: 'PPSSPP', dir: 'PPSSPP', exes: ['ppssppwindows64.exe', 'ppssppwindows.exe'], latest: latestPpsspp },
+  azahar: { name: 'Azahar', dir: 'Azahar', exes: ['azahar.exe'], latest: latestAzahar },
+};
+// version notée par Emuglob à l'installation, pour les exe sans numéro de version (ou 0.0.0.0)
+const INST_VER = '.emuglob-version';
+const instVersion = async (exe) => {
+  const v = await exeVersion(exe);
+  if (v && /[1-9]/.test(v)) return v;
+  try { return fs.readFileSync(path.join(path.dirname(exe), INST_VER), 'utf8').trim(); } catch { return ''; }
 };
 const releases = {};
 const instDefaultDir = (id) => path.join(emuBase(), 'emulators', INSTALLERS[id].dir);
@@ -875,7 +891,7 @@ ipcMain.handle('inst:status', async (_e, { id, exe }) => {
   const ins = INSTALLERS[id];
   if (!ins) return { ok: false, error: 'émulateur inconnu' };
   const out = { id, name: ins.name, installed: isInstExe(id, exe), exe: exe || '', version: '', defaultDir: instDefaultDir(id) };
-  if (out.installed) out.version = await exeVersion(exe);
+  if (out.installed) out.version = await instVersion(exe);
   try {
     const rel = releases[id] = await ins.latest();
     Object.assign(out, { ok: true, asset: rel.asset.name, latest: rel.latest, date: rel.date, size: rel.size });
@@ -948,6 +964,7 @@ ipcMain.handle('inst:install', async (_e, { id, exe }) => {
     // plusieurs exe possibles (PPSSPP 64 et 32 bits) : on garde le premier de la liste
     const exeName = fs.readdirSync(path.dirname(found)).find((n) => n.toLowerCase() === ins.exes[0]) || path.basename(found);
     fs.cpSync(path.dirname(found), dest, { recursive: true, force: true });
+    try { fs.writeFileSync(path.join(dest, INST_VER), String(rel.latest || '')); } catch { /* facultatif */ }
     fs.rmSync(work, { recursive: true, force: true });
     embedLog(`${ins.name} ${rel.tag} installé dans ${dest}`);
     return { ok: true, exe: path.join(dest, exeName), version: rel.latest, moved: !!exe && isInstExe(id, exe) && path.dirname(exe) !== dest };

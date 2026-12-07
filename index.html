@@ -3439,6 +3439,7 @@ const SET_ITEMS = [
   { g:'inst', ic:'download', t:'Cemu', s:'Wii U · installer ou mettre à jour', act:() => openInstall('cemu') },
   { g:'inst', ic:'download', t:'Dolphin', s:'Wii / GameCube · installer ou mettre à jour', act:() => openInstall('dolphin') },
   { g:'inst', ic:'download', t:'PPSSPP', s:'PSP · installer ou mettre à jour', act:() => openInstall('ppsspp') },
+  { g:'inst', ic:'download', t:'Azahar', s:'Nintendo 3DS · installer ou mettre à jour', act:() => openInstall('azahar') },
   { g:'inst', ic:'download', t:'Cores RALibretro', s:'Un core par console · installer, mettre à jour', act:() => openCores() },
   { g:'ctl', ic:'gamepad', t:'Contrôles', s:'Touches et raccourcis par émulateur', act:() => openControls() },
   { g:'ctl', ic:'screens', t:'Écrans DS en jeu', get s() { const k = dsKeyName(); return k ? `Touche ${k} · l'un sur l'autre ou côte à côte` : 'Pas de touche · bouton Écrans seulement'; }, act:() => openDsKey(), keep:true },
@@ -4851,6 +4852,7 @@ const INST_INFO = {
   cemu: { src: 'github.com/cemu-project/Cemu', note: "Tes réglages et tes jeux installés restent en place. Cemu a besoin des <b>clés tirées de ta propre console</b> (keys.txt) pour les jeux chiffrés (.wud, .wux) : elles ne sont pas fournies. « Importer mon keys.txt » le copie au bon endroit pour Cemu. Les jeux extraits (.rpx) et .wua n'en ont généralement pas besoin.<br>Cemu est un logiciel libre (MPL-2.0), distinct d'Emuglob." },
   dolphin: { src: 'dolphin-emu.org', note: "Tes réglages et sauvegardes (Documents\\Dolphin Emulator) sont gardés. Wii et GameCube n'ont pas besoin de BIOS.<br>Dolphin est un logiciel libre (GPL-2.0+), distinct d'Emuglob." },
   ppsspp: { src: 'ppsspp.org', note: "Tes réglages et sauvegardes (dossier memstick à côté de PPSSPP) sont gardés. La PSP n'a pas besoin de BIOS.<br>PPSSPP est un logiciel libre (GPL-2.0+), distinct d'Emuglob." },
+  azahar: { src: 'github.com/azahar-emu/azahar', note: "Tes réglages et sauvegardes (dossier user à côté d'Azahar ou %APPDATA%\\Azahar) sont gardés. Les jeux doivent être <b>décryptés</b> (.3ds, .cci, .cxi, .cia).<br>Azahar est un logiciel libre (GPL-2.0), distinct d'Emuglob." },
   pcsx2: { src: 'github.com/PCSX2/pcsx2', note: "Tes réglages (Documents\\PCSX2) sont gardés. <b>Aucun BIOS n'est fourni</b> : PCSX2 a besoin du BIOS de ta propre console PS2 (à copier dans Documents\\PCSX2\\bios).<br>PCSX2 est un logiciel libre (GPL-3.0), distinct d'Emuglob." },
 };
 api.onInstProgress((p) => {   // progression des installations et des cores, dans la fenêtre ouverte
@@ -5104,7 +5106,7 @@ const TUTO = [
     <li>Dans <b>Entretien</b>, les dossiers surveillés ajoutent tes nouveaux jeux à chaque démarrage. Tu peux aussi y retirer les jeux introuvables et les doublons.</li></ol>
     <div class="tip">Un jeu mal reconnu : menu « … » du jeu, Modifier, pour changer sa console ou son titre.</div>` },
   { ic:'download', t:'Installer les émulateurs', go:() => openInstall('ralibretro'), h:`<ul><li><b>RALibretro</b> lance la plupart des consoles rétro (NES, SNES, GBA, Mega Drive, PS1, N64…). Paramètres, Installation : un clic pour l'installer ou le mettre à jour.</li>
-    <li><b>PCSX2</b> (PS2), <b>Cemu</b> (Wii U), <b>Dolphin</b> (Wii / GameCube) et <b>PPSSPP</b> (PSP) s'installent pareil. PCSX2 a besoin du <b>BIOS de ta propre PS2</b>, Cemu des <b>clés de ta console</b> pour les .wud/.wux : rien de tout ça n'est fourni.</li>
+    <li><b>PCSX2</b> (PS2), <b>Cemu</b> (Wii U), <b>Dolphin</b> (Wii / GameCube), <b>PPSSPP</b> (PSP) et <b>Azahar</b> (3DS) s'installent pareil. PCSX2 a besoin du <b>BIOS de ta propre PS2</b>, Cemu des <b>clés de ta console</b> pour les .wud/.wux : rien de tout ça n'est fourni.</li>
     <li>Pour les autres (Azahar, Eden…) : pose-les dans le dossier <b>emulators</b> à côté d'Emuglob.exe (détectés seuls), ou règle leur chemin dans Paramètres, Émulateurs.</li></ul>` },
   { ic:'list', t:'Les cores', go:() => openCores(), h:`RALibretro a besoin d'un <b>core</b> par console : c'est le moteur qui émule la machine (mGBA pour la GBA, Snes9x pour la SNES…).
     <ul><li>Paramètres, Installation, <b>Cores RALibretro</b> : installer, mettre à jour ou supprimer chaque core, ou « Installer les cores de base » (un par console).</li>
@@ -5158,7 +5160,7 @@ const TUTO_EN = [
     <li>In <b>Maintenance</b>, watched folders add your new games at each startup. You can also remove missing games and duplicates there.</li></ol>
     <div class="tip">Game recognized wrong: the game's "…" menu, Edit, to change its console or title.</div>` },
   { t:'Install emulators', h:`<ul><li><b>RALibretro</b> runs most retro consoles (NES, SNES, GBA, Mega Drive, PS1, N64…). Settings, Installation: one click to install or update it.</li>
-    <li><b>PCSX2</b> (PS2), <b>Cemu</b> (Wii U), <b>Dolphin</b> (Wii / GameCube) and <b>PPSSPP</b> (PSP) install the same way. PCSX2 needs the <b>BIOS from your own PS2</b>, Cemu needs <b>your console's keys</b> for .wud/.wux: none of this is provided.</li>
+    <li><b>PCSX2</b> (PS2), <b>Cemu</b> (Wii U), <b>Dolphin</b> (Wii / GameCube), <b>PPSSPP</b> (PSP) and <b>Azahar</b> (3DS) install the same way. PCSX2 needs the <b>BIOS from your own PS2</b>, Cemu needs <b>your console's keys</b> for .wud/.wux: none of this is provided.</li>
     <li>For the others (Azahar, Eden…): put them in the <b>emulators</b> folder next to Emuglob.exe (detected automatically), or set their path in Settings, Emulators.</li></ul>` },
   { t:'Cores', h:`RALibretro needs one <b>core</b> per console: it's the engine that emulates the machine (mGBA for GBA, Snes9x for SNES…).
     <ul><li>Settings, Installation, <b>RALibretro cores</b>: install, update or delete each core, or "Install basic cores" (one per console).</li>
