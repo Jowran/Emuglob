@@ -762,47 +762,6 @@ ipcMain.handle('az:apps', (_e, exe) => {
   if (out.length) embedLog('Azahar : applis système trouvées : ' + out.map((a) => a.title).join(', '));
   return out;
 });
-// Mii exporté ailleurs (format 3DS / Wii U « StoreData » : 0x5C octets, ou 0x60 avec CRC) ajouté à la base de Mii d'Azahar
-ipcMain.handle('az:miiImport', async (_e, exe) => {
-  const AZ = emucfg.adapters.AZ;
-  if (!exe || !AZ.match(exe)) return { ok: false, error: L("règle d'abord le chemin d'Azahar", 'set the Azahar path first') };
-  if (emucfg.running(exe)) return { ok: false, error: L('Azahar est ouvert : ferme-le avant.', 'Azahar is open: close it first.') };
-  const r = await dialog.showOpenDialog(win, { title: L('Mii à importer', 'Mii to import'), properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'Mii', extensions: ['3dsmii', 'cfsd', 'ffsd', 'mii', 'bin', 'charinfo'] }, { name: L('Tous', 'All'), extensions: ['*'] }] });
-  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
-  const nand = azaharNand(AZ.file(exe)), sysId = azaharSysId(nand);
-  const base = path.join(nand, 'data', '0'.repeat(32), 'extdata', '00048000', 'F000000B'), dir = path.join(base, 'user'), f = path.join(dir, 'CFL_DB.dat');
-  let db = null;
-  try { db = fs.readFileSync(f); } catch { /* pas encore de base */ }
-  if (db && (db.length < MII_CFRA || db.toString('latin1', 0, 4) !== 'CFOG')) return { ok: false, error: L('base de Mii d’Azahar au format inconnu', 'unknown Azahar Mii database format') };
-  if (!db) {   // comme azaharMii : dossier partagé créé comme Azahar le ferait, base vide
-    fs.mkdirSync(dir, { recursive: true });
-    if (!fs.existsSync(path.join(base, 'metadata'))) fs.writeFileSync(path.join(base, 'metadata'), Buffer.alloc(16));
-    if (!fs.existsSync(path.join(dir, 'gamecoin.dat'))) fs.writeFileSync(path.join(dir, 'gamecoin.dat'), Buffer.from([0, 0x4f, 0, 0, 0x2a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xde, 0x07, 0x0c, 0x1d]));
-    db = miiDatabase('Mii', sysId); db.fill(0, 8, 8 + 0x5c); db.write('Emuglob', 8 + 0x48, 'utf16le');   // case 1 libre (auteur marqué pour être remplacée)
-  }
-  const added = [], bad = [];
-  for (const file of r.filePaths) {
-    let m; try { m = fs.readFileSync(file); } catch { bad.push(path.basename(file)); continue; }
-    if (m.length === 0x60 && crc16x(m, 0, 0x5e) !== m.readUInt16BE(0x5e)) { bad.push(path.basename(file)); continue; }
-    if ((m.length !== 0x5c && m.length !== 0x60) || m[0] !== 3 || !m.readUInt32BE(0x0c)) { bad.push(path.basename(file)); continue; }
-    m = Buffer.from(m.subarray(0, 0x5c));
-    if (sysId) sysId.copy(m, 4);   // Mii de cette console : le jeu le voit comme le tien
-    // case du Mii par défaut d'Emuglob en priorité, sinon 1re case libre
-    let slot = -1;
-    for (let i = 0; i < 100 && slot < 0; i++) if (db.toString('utf16le', 8 + i * 0x5c + 0x48, 8 + i * 0x5c + 0x48 + 14) === 'Emuglob') slot = i;
-    for (let i = 0; i < 100 && slot < 0; i++) if (!db.readUInt32BE(8 + i * 0x5c + 0x0c)) slot = i;
-    if (slot < 0) return { ok: false, error: L('la base de Mii est pleine (100)', 'the Mii database is full (100)') };
-    m.copy(db, 8 + slot * 0x5c);
-    added.push(m.toString('utf16le', 0x1a, 0x2e).replace(/\0.*$/s, '') || 'Mii');
-  }
-  if (!added.length) return { ok: false, error: L('aucun Mii 3DS / Wii U valide (fichier de 92 ou 96 octets attendu ; les QR codes ne sont pas pris en charge)', 'no valid 3DS / Wii U Mii (92 or 96-byte file expected; QR codes are not supported)') };
-  miiSeal(db, 0, MII_CFRA);
-  try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch { /* copie facultative */ }
-  fs.writeFileSync(f, db);
-  embedLog(`Azahar : Mii importé(s) : ${added.join(', ')}${bad.length ? ' ; refusés : ' + bad.join(', ') : ''}`);
-  return { ok: true, added, bad };
-});
 ipcMain.handle('emulang:apply', (_e, exes) => {
   const out = [];
   for (const exe of [...new Set((exes || []).filter((x) => typeof x === 'string' && x && fs.existsSync(x)))]) {
