@@ -781,7 +781,7 @@ ipcMain.handle('az:miiImport', async (_e, exe) => {
     if (!fs.existsSync(path.join(dir, 'gamecoin.dat'))) fs.writeFileSync(path.join(dir, 'gamecoin.dat'), Buffer.from([0, 0x4f, 0, 0, 0x2a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xde, 0x07, 0x0c, 0x1d]));
     db = miiDatabase('Mii', sysId); db.fill(0, 8, 8 + 0x5c); db.write('Emuglob', 8 + 0x48, 'utf16le');   // case 1 libre (auteur marqué pour être remplacée)
   }
-  const added = [], bad = [];
+  const added = [], bad = [], put = [];
   for (const file of r.filePaths) {
     let m; try { m = fs.readFileSync(file); } catch { bad.push(path.basename(file)); continue; }
     if (m.length === 0x60 && crc16x(m, 0, 0x5e) !== m.readUInt16BE(0x5e)) { bad.push(path.basename(file)); continue; }
@@ -791,7 +791,7 @@ ipcMain.handle('az:miiImport', async (_e, exe) => {
     // déjà dans la base (même Mii ID et même console) : on ne le duplique pas
     let dup = false;
     for (let i = 0; i < 100 && !dup; i++) dup = db.readUInt32BE(at(i) + 0x0c) && db.subarray(at(i) + 0x0c, at(i) + 0x10).equals(m.subarray(0x0c, 0x10)) && db.subarray(at(i) + 4, at(i) + 12).equals(m.subarray(4, 12));
-    if (dup) { added.push(m.toString('utf16le', 0x1a, 0x2e).replace(/\0.*$/s, '') || 'Mii'); continue; }
+    if (dup) { put.push(m); added.push(m.toString('utf16le', 0x1a, 0x2e).replace(/\0.*$/s, '') || 'Mii'); continue; }
     // case du Mii par défaut d'Emuglob en priorité, sinon 1re case libre
     let slot = -1;
     for (let i = 0; i < 100 && slot < 0; i++) if (db.readUInt32BE(at(i) + 0x0c) && db.toString('utf16le', at(i) + 0x48, at(i) + 0x48 + 14) === 'Emuglob') slot = i;
@@ -801,7 +801,7 @@ ipcMain.handle('az:miiImport', async (_e, exe) => {
     const used = new Set();
     for (let i = 0; i < 100; i++) if (i !== slot && db.readUInt32BE(at(i) + 0x0c)) used.add(db[at(i) + 2]);
     if (used.has(m[2])) { for (let k = 0; k < 256; k++) { const p = ((k & 15) << 4) | (k >> 4); if (!used.has(p)) { m[2] = p; break; } } }
-    m.copy(db, at(slot));
+    m.copy(db, at(slot)); put.push(m);
     added.push(m.toString('utf16le', 0x1a, 0x2e).replace(/\0.*$/s, '') || 'Mii');
   }
   if (!added.length) return { ok: false, error: L('aucun Mii 3DS / Wii U valide (fichier de 92 ou 96 octets attendu ; les QR codes ne sont pas pris en charge)', 'no valid 3DS / Wii U Mii (92 or 96-byte file expected; QR codes are not supported)') };
@@ -809,7 +809,7 @@ ipcMain.handle('az:miiImport', async (_e, exe) => {
   try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch { /* copie facultative */ }
   fs.writeFileSync(f, db);
   embedLog(`Azahar : Mii importé(s) : ${added.join(', ')}${bad.length ? ' ; refusés : ' + bad.join(', ') : ''}`);
-  return { ok: true, added, bad };
+  return { ok: true, added, bad, also: miiSync(miiAll(db)) };
 });
 // ---------- éditeur Mii d'Emuglob : liste, création, modification, suppression dans la base d'Azahar ----------
 function azMiiOpen(exe) {
@@ -823,6 +823,7 @@ function azMiiOpen(exe) {
   return { f, db, sysId, base, dir };
 }
 const miiAt = (i) => 8 + i * 0x5c;
+const miiAll = (db) => { const o = []; for (let i = 0; i < 100; i++) if (db.readUInt32BE(miiAt(i) + 0x0c)) o.push(Buffer.from(db.subarray(miiAt(i), miiAt(i) + 0x5c))); return o; };   // tous les Mii d'Azahar, copiés sur Wii / Wii U
 const miiName = (m, o = 0x1a) => m.toString('utf16le', o, o + 20).replace(/\0.*$/s, '');
 ipcMain.handle('az:miiList', (_e, exe) => {
   try {
@@ -836,7 +837,7 @@ ipcMain.handle('az:miiList', (_e, exe) => {
 ipcMain.handle('az:miiSave', (_e, { exe, slot, data, del }) => {
   try {
     if (emucfg.running(exe)) return { ok: false, error: L('Azahar est ouvert : ferme-le avant.', 'Azahar is open: close it first.') };
-    let { f, db, sysId, base, dir } = azMiiOpen(exe);
+    let { f, db, sysId, base, dir } = azMiiOpen(exe), gone = null;
     if (!db) {
       fs.mkdirSync(dir, { recursive: true });
       if (!fs.existsSync(path.join(base, 'metadata'))) fs.writeFileSync(path.join(base, 'metadata'), Buffer.alloc(16));
@@ -846,6 +847,7 @@ ipcMain.handle('az:miiSave', (_e, { exe, slot, data, del }) => {
     const used = (skip) => { const u = new Set(); for (let i = 0; i < 100; i++) if (i !== skip && db.readUInt32BE(miiAt(i) + 0x0c)) u.add(db[miiAt(i) + 2]); return u; };
     if (del) {
       if (!(slot >= 0 && slot < 100)) throw new Error('Mii inconnu');
+      gone = Buffer.from(db.subarray(miiAt(slot), miiAt(slot) + 0x5c));
       db.fill(0, miiAt(slot), miiAt(slot) + 0x5c);
     } else {
       const m = Buffer.from(String(data || ''), 'base64');
@@ -877,9 +879,95 @@ ipcMain.handle('az:miiSave', (_e, { exe, slot, data, del }) => {
     try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch { /* copie facultative */ }
     fs.writeFileSync(f, db);
     embedLog(`Azahar : Mii ${del ? 'supprimé' : 'enregistré'} (case ${slot + 1})`);
-    return { ok: true, slot };
+    const also = del ? miiSync(miiAll(db), gone && gone.readUInt32BE(0x0c) ? [gone] : []) : miiSync(miiAll(db));
+    return { ok: true, slot, also };
   } catch (e) { return { ok: false, error: e.message }; }
 });
+// ---------- Mii copiés aussi sur Wii (Dolphin) et Wii U (Cemu) : chaque Mii d'Azahar créé, modifié ou supprimé dans Emuglob ----------
+// Wii : <Dolphin>\Wii\shared2\menu\FaceLib\RFL_DB.dat, 100 Mii de 74 octets (format Wii, converti par miijs), CRC16 à 0x1F1DE.
+const RFL_SIZE = 779968, RFL_CRC = 127454;
+function rflEmpty() {
+  const b = Buffer.alloc(RFL_SIZE);
+  b.write('RNOD', 0, 'latin1'); b[7404] = 0x80; b.write('RNHD', 7424, 'latin1'); b.writeUInt32BE(0xffffffff, 7428);
+  for (let i = 0; i < 10000; i++) b.writeUInt32BE(0x7fff7fff, 7432 + i * 12 + 8);
+  return b;
+}
+// Wii U : usr\save\00050010\1004a?00\user\common\db\FFL_ODB.dat (Éditeur Mii, une par région), 3000 Mii de 92 octets
+// = format 3DS en gros-boutiste (champs inversés comme FFLiMiiDataOfficial::SwapEndian), CRC16 à la fin.
+const ODB_SIZE = 0x43840;
+function ffSwap(m) {
+  const o = Buffer.from(m);
+  o.writeUInt32BE(m.readUInt32LE(0), 0);
+  for (const [s, n] of [[24, 11], [48, 12], [72, 10]]) for (let i = 0; i < n; i++) o.writeUInt16BE(m.readUInt16LE(s + 2 * i), s + 2 * i);
+  return o;
+}
+function odbEmpty() { const b = Buffer.alloc(ODB_SIZE); b.write('FFOC', 0, 'latin1'); return b; }
+const emuExeOf = (id) => { const e = (readCfg().emulators || []).find((x) => x.id === id); return e && e.exe && fs.existsSync(e.exe) ? e.exe : ''; };
+// put / del : Mii au format 3DS (0x5C). Renvoie ce qui a été fait, par console, pour le message.
+function miiSync(put = [], del = []) {
+  const out = [];
+  const writeSafe = (f, b) => { fs.mkdirSync(path.dirname(f), { recursive: true }); try { if (fs.existsSync(f) && !fs.existsSync(f + '.emuglob.bak')) fs.copyFileSync(f, f + '.emuglob.bak'); } catch { /* copie facultative */ } fs.writeFileSync(f, b); };
+  // Wii
+  const dol = emuExeOf('dolphin');
+  if (dol) {
+    try {
+      if (emucfg.running(dol)) out.push(L('Wii : Dolphin est ouvert, pas copié', 'Wii: Dolphin is open, not copied'));
+      else {
+        const f = path.join(path.dirname(emucfg.adapters.DOL.dir(dol)), 'Wii', 'shared2', 'menu', 'FaceLib', 'RFL_DB.dat');
+        let db = null; try { db = fs.readFileSync(f); } catch { /* jamais créé */ }
+        if (db && (db.length !== RFL_SIZE || db.toString('latin1', 0, 4) !== 'RNOD')) throw new Error('RFL_DB.dat inconnu');
+        db = db || rflEmpty();
+        const at = (i) => 4 + i * 74, find = (id) => { for (let i = 0; i < 100; i++) if (db.readUInt32BE(at(i) + 0x18) && db.subarray(at(i) + 0x18, at(i) + 0x20).equals(id)) return i; return -1; };
+        const conv = (m) => Buffer.from(require('./miiconv').convert(Buffer.from(m), 'rcd'));
+        for (const m of del) { const i = find(conv(m).subarray(0x18, 0x20)); if (i >= 0) db.fill(0, at(i), at(i) + 74); }
+        let n = 0;
+        for (const m of put) {
+          const w = conv(m); if (w.length !== 74) continue;
+          let i = find(w.subarray(0x18, 0x20));
+          for (let k = 0; k < 100 && i < 0; k++) if (!db.readUInt32BE(at(k) + 0x18)) i = k;
+          if (i < 0) { out.push(L('Wii : place des Mii pleine (100)', 'Wii: Mii Plaza full (100)')); break; }
+          w.copy(db, at(i)); n++;
+        }
+        db.writeUInt16BE(crc16x(db, 0, RFL_CRC), RFL_CRC);
+        writeSafe(f, db);
+        out.push('Wii'); embedLog(`Mii Wii : ${n} copié(s), ${del.length} supprimé(s) → ${f}`);
+      }
+    } catch (e) { out.push('Wii : ' + e.message); embedLog('Mii Wii : ' + e.message); }
+  }
+  // Wii U
+  const ce = emuExeOf('cemu');
+  if (ce) {
+    try {
+      if (emucfg.running(ce)) out.push(L('Wii U : Cemu est ouvert, pas copié', 'Wii U: Cemu is open, not copied'));
+      else {
+        const files = [];
+        for (const r of require('./saves').cemuMlcRoots(ce)) for (const low of ['1004a000', '1004a100', '1004a200']) {
+          const d = path.join(r, 'usr', 'save', '00050010', low);
+          if (fs.existsSync(d)) files.push(path.join(d, 'user', 'common', 'db', 'FFL_ODB.dat'));
+        }
+        if (!files.length) out.push(L("Wii U : Éditeur Mii pas encore lancé dans Cemu", 'Wii U: Mii Maker not run in Cemu yet'));
+        let ok = 0;
+        for (const f of files) {
+          let db = null; try { db = fs.readFileSync(f); } catch { /* jamais créé */ }
+          if (db && (db.length !== ODB_SIZE || db.toString('latin1', 0, 4) !== 'FFOC')) { embedLog('Mii Wii U : format inconnu ' + f); continue; }
+          db = db || odbEmpty();
+          const at = (i) => 8 + i * 0x5c, find = (m) => { for (let i = 0; i < 3000; i++) if (db.readUInt32BE(at(i) + 0x0c) && db.subarray(at(i) + 0x0c, at(i) + 0x16).equals(m.subarray(0x0c, 0x16))) return i; return -1; };
+          for (const m of del) { const i = find(m); if (i >= 0) db.fill(0, at(i), at(i) + 0x5c); }
+          for (const m of put) {
+            let i = find(m);
+            for (let k = 0; k < 3000 && i < 0; k++) if (!db.readUInt32BE(at(k) + 0x0c) && !db.readUInt32BE(at(k) + 0x10)) i = k;
+            if (i >= 0) ffSwap(m).copy(db, at(i));
+          }
+          db.writeUInt16BE(crc16x(db, 0, ODB_SIZE - 2), ODB_SIZE - 2);
+          writeSafe(f, db); ok++;
+          embedLog(`Mii Wii U : ${put.length} copié(s), ${del.length} supprimé(s) → ${f}`);
+        }
+        if (ok) out.push('Wii U');
+      }
+    } catch (e) { out.push('Wii U : ' + e.message); embedLog('Mii Wii U : ' + e.message); }
+  }
+  return out;
+}
 // icônes des pièces Mii (service Mii Studio de Nintendo) : chemin « hair/33/0/8 » → URL (empreinte MD5 du chemin, comme mii-js)
 ipcMain.handle('mii:assets', (_e, paths) => (Array.isArray(paths) ? paths : []).map((p) => {
   const h = crypto.createHash('md5').update(String(p)).digest('hex');

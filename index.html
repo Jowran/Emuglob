@@ -5068,23 +5068,25 @@ async function openMiiEditor() {
     if (!$('#mi-name').value.trim()) return toast('Donne un nom à ton Mii.');
     const r = await api.azMiiSave({ exe: az.exe, slot: cur.slot, data: b64(cur.b) });
     if (!r.ok) return toast('Échec : ' + r.error);
-    toast('Mii enregistré dans Azahar.'); load(r.slot);
+    toast(`Mii enregistré : 3DS${miiAlso(r)}.`); load(r.slot);
   };
   $('#mi-del').onclick = async () => {
     if (!(cur.slot >= 0) || !confirm(`Supprimer « ${nameOf(cur.b)} » ?`)) return;
     const r = await api.azMiiSave({ exe: az.exe, slot: cur.slot, del: true });
     if (!r.ok) return toast('Échec : ' + r.error);
-    toast('Mii supprimé.'); load();
+    toast(`Mii supprimé : 3DS${miiAlso(r)}.`); load();
   };
   $('#mi-ok').onclick = () => d.close();
   d.showModal(); load();
 }
+// consoles où le Mii a aussi été copié (Wii = Dolphin, Wii U = Cemu), ou pourquoi pas
+const miiAlso = (r) => (r.also || []).map((x) => (/^Wii( U)?$/.test(x) ? ', ' + x : ' (' + x + ')')).join('');
 async function importMii() {
   const az = cfg.emulators.find((e) => e.id === 'azahar');
   if (!az || !az.exe) { toast("Règle d'abord Azahar (Paramètres, Installation)."); return openInstall('azahar'); }
   const r = await api.azMiiImport(az.exe);
   if (r.canceled) return;
-  toast(r.ok ? `Mii ajouté à Azahar : ${r.added.join(', ')}.${r.bad.length ? ` Refusé : ${r.bad.join(', ')}.` : ''}` : 'Échec : ' + r.error);
+  toast(r.ok ? `Mii ajouté à Azahar : ${r.added.join(', ')}${miiAlso(r)}.${r.bad.length ? ` Refusé : ${r.bad.join(', ')}.` : ''}` : 'Échec : ' + r.error);
 }
 async function openInstall(id) {
   const d = $('#dlg-inst'), emu = cfg.emulators.find((e) => e.id === id), info = INST_INFO[id];
