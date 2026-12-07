@@ -5030,10 +5030,10 @@ async function openMiiEditor() {
     const g = (k) => miiGet(cur.b, k), cells = [...$('#mi-ctl').querySelectorAll('.mgrid i')], seq = ctl.seq = (ctl.seq || 0) + 1;
     api.miiAssets(cells.map((c) => MII_GRID[c.dataset.k](g, +c.dataset.v))).then((urls) => {
       if (seq !== ctl.seq) return;
-      // image posée dans la case tout de suite (sinon le chargement différé ne part jamais) ; si l'icône manque, rendu Mii Studio du Mii avec ce choix
+      // image posée dans la case tout de suite, invisible jusqu'au chargement (pas de chargement différé : il ne part pas sur une image cachée) ; si l'icône manque, rendu Mii Studio du Mii avec ce choix
       cells.forEach((c, i) => {
-        const im = new Image(); im.loading = 'lazy'; im.alt = ''; im.style.display = 'none';
-        im.onload = () => { if (c.firstChild && c.firstChild.nodeType === 3) c.firstChild.remove(); im.style.display = ''; };
+        const im = new Image(); im.alt = ''; im.style.cssText = 'position:absolute;opacity:0;width:1px;height:1px';
+        im.onload = () => { if (c.firstChild && c.firstChild.nodeType === 3) c.firstChild.remove(); im.style.cssText = ''; };
         im.onerror = () => { im.onerror = null; const b = Uint8Array.from(cur.b); miiSet(b, c.dataset.k, +c.dataset.v); im.src = miiStudioUrl(b, 'face', 96); };
         c.append(im); im.src = urls[i];
       });
