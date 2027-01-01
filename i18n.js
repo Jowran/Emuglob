@@ -89,6 +89,8 @@
     'RALibretro n\'est pas installé : installe-le d\'abord (Paramètres, Installation, RALibretro).': 'RALibretro is not installed: install it first (Settings, Installation, RALibretro).',
     'Cores de base installés': 'Basic cores installed', 'installé(s)': 'installed',
     'RALibretro n\'est pas installé : Paramètres, Installation, pour l\'installer en un clic.': 'RALibretro is not installed: Settings, Installation, to install it in one click.',
+    // Pokédex
+    'Tous les jeux': 'All games', 'Comptée dans le total : cliquer pour ne plus la compter': 'Counted in the total: click to stop counting it', 'Non comptée : cliquer pour la compter': 'Not counted: click to count it',
     // sauvegardes
     'Retrouver mes sauvegardes': 'Find my saves', 'Les fichiers trouvés sont': 'Files found are', 'copiés': 'copied',
     'dans les sauvegardes d\'Emuglob : l\'original n\'est ni déplacé ni modifié, et une sauvegarde déjà présente dans Emuglob part d\'abord dans l\'historique du jeu. Au prochain lancement, Emuglob la donne à l\'émulateur si elle est plus récente que la sienne.':

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Emuglob</title>
 <script src="i18n.js"></script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://studio.mii.nintendo.com https://mii-studio.akamaized.net https://media.retroachievements.org https://static.retroachievements.org https://retroachievements.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://raw.githubusercontent.com https://studio.mii.nintendo.com https://mii-studio.akamaized.net https://media.retroachievements.org https://static.retroachievements.org https://retroachievements.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <style>
   :root { --t:clamp(110px,9vw,150px); --T:clamp(200px,17.3vw,290px); --muted:#b9b4d4; --glass:rgba(24,18,48,.6); --glow:rgba(95,180,255,.75); }
   * { box-sizing:border-box; }
@@ -1027,7 +1027,7 @@
 <div id="f-hero"><i></i></div>
 <div id="top">
   <div class="brand"><img src="assets/logo.svg" alt="" onerror="this.remove()">EMUGLOB</div>
-  <div><span class="tab on" id="tab-jeux">Jeux</span><span class="tab" id="tab-fr">Amis</span><span class="tab" id="tab-set">Paramètres</span><span class="tab" id="tab-tro">Succès</span></div>
+  <div><span class="tab on" id="tab-jeux">Jeux</span><span class="tab" id="tab-fr">Amis</span><span class="tab" id="tab-set">Paramètres</span><span class="tab" id="tab-tro">Succès</span><span class="tab" id="tab-pk">Pokédex</span></div>
   <div class="sp"></div>
   <button class="btn round" id="btn-sort" title="Trier / filtrer"><i data-ic="sort"></i></button>
   <div id="searchbox"><i data-ic="search"></i><input id="q" placeholder="Rechercher un jeu…" autocomplete="off" spellcheck="false"><div id="q-res" hidden></div></div>
@@ -1079,6 +1079,7 @@
   <div id="sh-wfoot"><button class="w-big l" id="sh-whome">Accueil</button><div class="w-mid"><button class="w-sb" id="sh-wfav" title="Favori"><i data-ic="star"></i></button><button class="w-sb" id="sh-wach" title="Succès"><i data-ic="trophy"></i></button><button class="w-sb" id="sh-wmore" title="Options"><i data-ic="more"></i></button></div><button class="w-big r" id="sh-wplay">Jouer</button></div>
 </div>
 
+<div class="overlay" id="ov-pk" hidden><div id="pk-body" style="width:100%;height:100%;overflow:auto;padding:80px 32px 32px;box-sizing:border-box"></div></div>
 <div class="overlay" id="ov-tro" hidden>
   <div class="ovh" id="tro-head"></div>
   <div class="ovb" id="tro-body"></div>
@@ -2762,12 +2763,12 @@ function setAllOpen(v) {
   save(); renderLib();
 }
 function setTop(name) {
-  ['jeux', 'fr', 'set', 'tro'].forEach((k) => $('#tab-' + k).classList.toggle('on', k === name));
+  ['jeux', 'fr', 'set', 'tro', 'pk'].forEach((k) => $('#tab-' + k).classList.toggle('on', k === name));
   $('#btn-sort').hidden = name !== 'jeux';   // le tri ne concerne que l'accueil
 }
 function closeOv() {
   $('#ov-pro').hidden = true; setTop('jeux');
-  $('#ov-lib').hidden = true; $('#ov-tro').hidden = true; $('#ov-fr').hidden = true; $('#ov-set').hidden = true; $('#ov-sheet').hidden = true;
+  $('#ov-lib').hidden = true; $('#ov-tro').hidden = true; $('#ov-pk').hidden = true; $('#ov-fr').hidden = true; $('#ov-set').hidden = true; $('#ov-sheet').hidden = true;
   if (isWii() && mode !== 'home') { const w = $('#wii'); w.classList.remove('in'); void w.offsetWidth; w.classList.add('in'); }
   mode = 'home';
 }
@@ -4481,6 +4482,61 @@ $('#set-body').onclick = (e) => {
   it.act(t);
 };
 $('#tab-tro').onclick = openTrophies;
+$('#tab-pk').onclick = openPokedex;
+async function openPokedex() {
+  closeOv(); mode = 'pokedex'; setTop('pk'); $('#ov-pk').hidden = false;
+  const box = $('#pk-body'); box.textContent = 'Lecture des sauvegardes…';
+  let d; try { d = await api.pokedex(); } catch { box.textContent = 'Lecture impossible.'; return; }
+  if (!d.saves.length) { box.textContent = 'Aucun Pokémon capturé. Sauvegarde dans le jeu, puis ferme l’émulateur.'; return; }
+  const e = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const G = [['National', 'National', 1, 649], ['I', 'Kanto', 1, 151], ['II', 'Johto', 152, 251], ['III', 'Hoenn', 252, 386], ['IV', 'Sinnoh', 387, 493], ['V', 'Unys', 494, 649]];
+  const title = (s) => { const g = find(s.id); return (g && (g.name || g.title)) || s.game; };
+  let gen = 0, game = '', sel = 1;
+  const isOff = (id) => (cfg.pkOff || []).includes(id);   // saves décochées : hors du total « Tous les jeux », toujours consultables seules
+  const mark = (id, on) => (d.saves.length > 1 ? `<button class="pk-b pk-k" data-cnt="${e(id)}" aria-pressed="${on}" title="${on ? 'Comptée dans le total : cliquer pour ne plus la compter' : 'Non comptée : cliquer pour la compter'}">${on ? '✓' : '✕'}</button>` : '');
+  const img = (n, st, h) => `<img loading="lazy" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/${n}.png" style="height:${h}px;image-rendering:pixelated;filter:${st === 2 ? 'none' : st ? 'grayscale(1) opacity(.7)' : 'brightness(0) opacity(.6)'}">`;
+  const draw = () => {
+    const S = d.saves.filter((s) => (game ? s.id === game : !isOff(s.id)));
+    const own = new Set(S.flatMap((s) => s.owned.map((p) => p.no))), seen = new Set(S.flatMap((s) => s.seen));
+    const st = (n) => (own.has(n) ? 2 : seen.has(n) ? 1 : 0);
+    const count = (a, b) => [...own].filter((n) => n >= a && n <= b).length;
+    const old = $('#pk-grid'), top = old ? old.scrollTop : 0;
+    const [r, region, a, b] = G[gen];
+    let cards = '';
+    for (let n = a; n <= b; n++) cards += `<div data-n="${n}" class="pk-c${n === sel ? ' on' : ''}"><small>#${String(n).padStart(4, '0')}</small>${img(n, st(n), 64)}<div style="opacity:${st(n) === 2 ? 1 : 0.55}">${e(d.names[n - 1])}</div></div>`;
+    const mine = S.flatMap((s) => s.mons.filter((m) => m.no === sel && !m.egg).map((m) => ({ ...m, run: title(s) })));
+    const line = (k, v) => `<tr><td style="color:#7c9a70;padding-right:12px">${k}</td><td>${e(v)}</td></tr>`;
+    const reg = G.slice(1).find((g) => sel >= g[2] && sel <= g[3]);
+    box.innerHTML = `<style>.pk-b{background:#222226;border:1px solid #111;border-radius:8px;color:#ddd;padding:8px 14px;cursor:pointer;text-align:left}.pk-b.on,.pk-c.on{border-color:#8fb97f;background:#263022}.pk-c{background:#222226;border:1px solid #111;border-radius:8px;padding:6px;text-align:center;cursor:pointer;color:#ddd}.pk-s{display:flex}.pk-s .pk-b:first-child:not(:last-child){border-radius:8px 0 0 8px}.pk-s .pk-k{border-radius:0 8px 8px 0;border-left:0;color:#8fb97f;min-width:38px;text-align:center}.pk-s.off .pk-b:first-child{opacity:.5;text-decoration:line-through}.pk-s.off .pk-k{color:#ffc83d}.pk-b small{opacity:.6}.pk-c small{display:block;text-align:left;opacity:.6}</style>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="pk-b${game ? '' : ' on'}" data-game="">Tous les jeux${d.saves.some((x) => isOff(x.id)) ? ` <small translate="no">${d.saves.filter((x) => !isOff(x.id)).length}/${d.saves.length}</small>` : ''}</button>${d.saves.map((x) => `<span class="pk-s${isOff(x.id) ? ' off' : ''}"><button class="pk-b${x.id === game ? ' on' : ''}" data-game="${e(x.id)}" translate="no">${e(title(x))}${x.trainer ? ` <small>${e(x.trainer)}</small>` : ''}</button>${mark(x.id, !isOff(x.id))}</span>`).join('')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${G.map((g, i) => `<button class="pk-b${i === gen ? ' on' : ''}" data-gen="${i}" style="min-width:90px"><b>${g[0]}</b><br><small>${count(g[2], g[3])}/${g[3] - g[2] + 1}</small><progress max="${g[3] - g[2] + 1}" value="${count(g[2], g[3])}" style="display:block;width:100%;height:4px"></progress></button>`).join('')}</div>
+    <div style="display:flex;gap:16px;height:calc(100% - 130px)">
+      <div id="pk-grid" style="flex:1;overflow:auto"><h3 style="margin:4px 0">${region} · #${a}–#${b} · ${count(a, b)}/${b - a + 1}</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px">${cards}</div></div>
+      <div style="width:330px;overflow:auto;background:#17211a;color:#d5e6c8;border-radius:16px;padding:16px;box-sizing:border-box">
+        <h2 style="margin:0"><small>#${String(sel).padStart(4, '0')}</small> ${e(d.names[sel - 1])}</h2><div>Gen ${reg[0]} · ${reg[1]}</div>
+        <div style="text-align:center;border:1px solid #000;border-radius:8px;margin:10px 0;padding:12px">${img(sel, st(sel), 150)}</div>
+        <p>Types : ${st(sel) ? d.types[sel - 1].join(' · ') : '???'}</p>
+        <p><b>${st(sel) === 2 ? `Capturé · ${mine.length} en réserve` : st(sel) ? 'Vu' : 'Pas encore vu'}</b></p>
+        ${mine.map((m) => `<table style="width:100%;margin-bottom:12px;border-top:1px solid #456">${line('Surnom', m.nick)}${line('Jeu', m.run)}${line('Lieu', m.where)}${line('Niveau', m.level)}${m.nature ? line('Nature', m.nature) : ''}${line('Chromatique', m.shiny ? '✨ oui' : '–')}${['PV', 'Att', 'Déf', 'Att. Spé', 'Déf. Spé', 'Vitesse'].map((k, i) => line(k, `${m.stats[i]}  (IV ${m.ivs[i]} · EV ${m.evs[i]})`)).join('')}${line('Attaques', m.moves.join(', '))}</table>`).join('')}
+      </div></div>`;
+    $('#pk-grid').scrollTop = top;
+  };
+  box.onclick = (ev) => {
+    const t = ev.target.closest('[data-n],[data-gen],[data-game],[data-cnt]'); if (!t) return;
+    if (t.dataset.cnt !== undefined) {
+      const id = t.dataset.cnt;
+      cfg.pkOff = isOff(id) ? cfg.pkOff.filter((x) => x !== id) : [...(cfg.pkOff || []), id];
+      save(); draw();
+      const k = [...box.querySelectorAll('[data-cnt]')].find((x) => x.dataset.cnt === id); if (k) k.focus();
+      return;
+    }
+    if (t.dataset.n) sel = Number(t.dataset.n);
+    else if (t.dataset.gen !== undefined) { gen = Number(t.dataset.gen); sel = G[gen][2]; $('#pk-grid').scrollTop = 0; }
+    else game = t.dataset.game;
+    draw();
+  };
+  draw();
+}
 $('#tab-jeux').onclick = closeOv;
 $('#f-tabs').onclick = (e) => { const b = e.target.closest('.ftab'); if (b) { cfg.flowCons = fcons[Number(b.dataset.i)].key; save(); render(); scheduleRA(); } };
 // roue à la souris : clic gauche maintenu + glisser = la roue tourne (un jeu par cran)

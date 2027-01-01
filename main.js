@@ -1701,6 +1701,7 @@ ipcMain.handle('saves:replace', async (_e, { gameId, rom, emu, tid }) => {
     return { ok: true, to: dir };
   } catch (e) { return { ok: false, error: e.message }; }
 });
+ipcMain.handle('pokedex:scan', () => require('./pokemon').scan(path.join(app.getPath('userData'), 'saves')));
 ipcMain.handle('saves:open', (_e, gameId) => { const d = getVault().dir(String(gameId)); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
 // on = interrupteur des Paramètres ; legacyId = ancien ID saisi à la main (repli si DISCORD_APP_ID est vide)
 ipcMain.handle('discord:set', (_e, { on, activity, legacyId }) => { discord.set(on ? (DISCORD_APP_ID || String(legacyId || '').replace(/\D/g, '')) : '', activity); return discord.status; });

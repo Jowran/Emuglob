@@ -86,6 +86,7 @@ contextBridge.exposeInMainWorld('api', {
   updatePage: () => ipcRenderer.invoke('update:page'),
   updateList: () => ipcRenderer.invoke('update:list'),
   updateInstallTag: (tag) => ipcRenderer.invoke('update:installTag', tag),
+  pokedex: () => ipcRenderer.invoke('pokedex:scan'),
   savesOpen: (id) => ipcRenderer.invoke('saves:open', id),
   savesReplace: (q) => ipcRenderer.invoke('saves:replace', q),
   savesFind: (q) => ipcRenderer.invoke('saves:find', q),
