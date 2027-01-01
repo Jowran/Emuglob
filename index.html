@@ -44,7 +44,8 @@
   @property --th4 { syntax:'<color>'; inherits:true; initial-value:#e0785a; }
   body::before { content:""; position:fixed; inset:0; pointer-events:none;
     background:linear-gradient(90deg,rgba(8,6,24,.7),rgba(8,6,24,.1) 65%), linear-gradient(0deg,rgba(8,6,24,.7),transparent 45%); }
-  #top, #row, #info, #bottom { position:relative; }
+  #top, #row, #info { position:relative; }
+  .muted { color:var(--muted); }
   #top { display:flex; align-items:center; gap:24px; padding:20px 56px 0; height:84px; }
   .brand { font-weight:800; letter-spacing:4px; font-size:18px; padding-right:24px; border-right:1px solid rgba(255,255,255,.3); }
   .brand { display:flex; align-items:center; gap:12px; } .brand img { width:30px; height:30px; border-radius:8px; }
@@ -70,14 +71,6 @@
   .btn { background:var(--glass); border:2px solid transparent; color:#fff; border-radius:40px; height:54px; font-size:20px; font-weight:600; font-family:inherit; cursor:pointer; padding:0 64px; backdrop-filter:blur(8px); }
   .btn.round { width:54px; padding:0; font-size:24px; }
   .btn:hover { border-color:#fff; }
-  #bottom { margin-top:auto; display:flex; gap:16px; padding:0 56px 32px; }
-  .btile { flex:1; min-width:0; max-width:270px; height:126px; background:var(--glass); border:2px solid transparent; border-radius:18px; padding:14px 16px; cursor:pointer; backdrop-filter:blur(8px); display:flex; flex-direction:column; justify-content:space-between; }
-  .btile:hover { border-color:rgba(255,255,255,.5); }
-  .btile.bsel { border-color:#fff; box-shadow:0 0 16px var(--glow); }
-  .btile .ic { font-size:26px; }
-  .btile b { font-size:17px; }
-  .btile small, .muted { color:var(--muted); }
-  .t3 { display:flex; gap:14px; font-size:15px; margin-top:4px; }
   .overlay { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; padding:100px 56px 26px; background:linear-gradient(180deg,#0f0b2c 0%,#1a1040 55%,#2a1442 100%); }
   .overlay[hidden] { display:none; }
   /* fond ambiant : halos doux aux couleurs du thème (accent + console), sous le contenu des pages */
@@ -356,7 +349,6 @@
   .btn.round .ico { width:26px; height:26px; }
   .ovh button { display:inline-flex; align-items:center; gap:6px; }
   .lhead .ch { display:inline-flex; }
-  .t3 span { display:inline-flex; align-items:center; gap:5px; }
   #set-body { padding:4px 8px 8px; }
   .sgrp { margin-bottom:22px; }
   .sgrp h3 { margin:0 0 10px 4px; font-size:12px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); }
@@ -433,7 +425,7 @@
   /* modes verticaux de la barre des consoles (Paramètres › Affichage des consoles) */
   #home.tv { display:grid; grid-template-columns:270px minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto; column-gap:8px; }
   #home.tv.tc { grid-template-columns:76px minmax(0,1fr); }
-  #home.tv > .fstage, #home.tv > .finfo, #home.tv > #bottom { grid-column:2; }
+  #home.tv > .fstage, #home.tv > .finfo { grid-column:2; }
   #home.tv .ftabs-wrap { grid-column:1; grid-row:1 / -1; margin:14px 0 16px 40px; flex-direction:column; align-items:stretch; min-height:0;
     background:rgba(16,11,36,.55); border:1px solid rgba(255,255,255,.08); border-radius:14px; backdrop-filter:blur(8px); }
   #home.tv .farr { display:none !important; }
@@ -500,15 +492,12 @@
   #dlg-amb input[type=range] { padding:0; accent-color:#8f7bff; }
   #dlg-amb .vol { display:flex; align-items:center; gap:10px; } #dlg-amb .vol span { width:42px; text-align:right; color:var(--muted); font-size:13px; }
   #home .fstage { flex:1; min-height:0; }
-  #home .finfo { flex:none; padding:4px 56px 0; }
+  #home .finfo { flex:none; padding:4px 56px 26px; }
   #prog { justify-content:center; }
   .actions { justify-content:center; margin-top:8px; }
   #home #f-title { font-size:26px; }
   .btn { height:42px; padding:0 48px; font-size:17px; }
   .btn.round { width:42px; padding:0; }
-  #bottom { flex:none; display:flex; align-items:center; gap:24px; padding:6px 56px 16px; margin-top:0; }
-  #bottom .btile { flex-direction:row; justify-content:flex-start; align-items:center; gap:14px; height:62px; min-width:230px; max-width:none; padding:0 18px; flex:none; }
-  #bottom .fhints { flex:1; padding:0; justify-content:flex-end; }
   #top { z-index:30; }
   #searchbox { position:relative; display:flex; align-items:center; gap:8px; width:260px; height:40px; padding:0 14px; border-radius:22px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.22); transition:width .2s, background .2s, border-color .2s; }
   #searchbox:focus-within { width:380px; background:rgba(255,255,255,.2); border-color:#fff; }
@@ -651,7 +640,7 @@
   /* ---------- thèmes globaux (Paramètres › Thèmes et sons) ---------- */
   body { --acc:#5b46d6; }
   body[data-th] .tab.on { border-color:var(--acc); }
-  body[data-th] .btn:hover, body[data-th] .btile.bsel { border-color:var(--acc); }
+  body[data-th] .btn:hover { border-color:var(--acc); }
   body[data-th] .ovh .on, body[data-th] #c-tabs button.on, body[data-th] [style*="#5b46d6"] { background:var(--acc) !important; border-color:var(--acc) !important; }
   body[data-th] .ovh button:hover, body[data-th] dialog button:hover { border-color:var(--acc); }
   body[data-th] #m-list button.sel, body[data-th] #btn-sort.act { box-shadow:inset 0 0 0 2px var(--acc); }
@@ -693,8 +682,7 @@
   body.light .tab.on { color:#111; }
   body.light .ib, body.light .btn { color:#1f2433; }
   body.light .btn { box-shadow:0 2px 10px rgba(0,0,0,.08); }
-  body.light .btile { box-shadow:0 2px 12px rgba(0,0,0,.06); }
-  body.light .btile.bsel, body.light .btn:hover { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc); }
+  body.light .btn:hover { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc); }
   body.light #avatar { color:#fff; }
   body.light #searchbox { background:rgba(255,255,255,.75); border-color:rgba(0,0,0,.1); }
   body.light #searchbox input { color:#1f2433; }
@@ -798,7 +786,6 @@
   #home.lg #prog { grid-area:p; justify-content:flex-start; }
   #home.lg #prog:empty { display:none; }
   #home.lg .actions { grid-area:a; margin:0; }
-  #home.lg #bottom, #home.lh #bottom { display:none; }
   /* Vitrine : grand visuel du jeu, rangée de jaquettes en bas, pensée pour la manette */
   body.lh #f-hero { display:block; position:fixed; inset:0; pointer-events:none; overflow:hidden; }
   #f-hero i { position:absolute; inset:-80px; background:center/cover no-repeat; filter:blur(60px) saturate(1.4) brightness(.8); opacity:.45; transition:opacity .5s;
@@ -1075,7 +1062,6 @@
     <div id="prog"></div>
     <div class="actions"><button class="btn" id="btn-play">Jouer</button><button class="btn round" id="btn-sheet" title="Fiche du jeu (touche I)"><i data-ic="list"></i></button><button class="btn round" id="btn-del" title="Supprimer la ROM du PC"><i data-ic="trash"></i></button><button class="btn round" id="btn-more" title="Options"><i data-ic="more"></i></button></div>
   </div>
-  <div id="bottom"></div>
 </div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="w-arrg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd6f7"/><stop offset="1" stop-color="#1aa3dc"/></linearGradient>
@@ -1916,7 +1902,7 @@ async function ensureRA(g) {
   if (g.raId === undefined) { await matchGame(g); save(); }
   for (const v of subsetsOf(g)) if (v.raId === undefined) { await matchGame(v); delete subRA[g.raId]; save(); }
   if (g.raId > 0) { await loadProg(g); await loadSubProg(g).catch(() => {}); }
-  if (cur() === g) { renderInfo(); renderBottom(); }
+  if (cur() === g) { renderInfo(); }
 }
 async function refreshRA() {
   if (!raOn()) { profile = null; recent = []; }
@@ -1925,7 +1911,7 @@ async function refreshRA() {
     profile = p.ok ? p.data : null;
     recent = r.ok && Array.isArray(r.data) ? r.data : [];
   }
-  renderUser(); renderBottom();
+  renderUser();
 }
 let raT;
 const scheduleRA = () => { clearTimeout(raT); raT = setTimeout(() => ensureRA(cur()), 250); };
@@ -2063,7 +2049,7 @@ function render() {
     + (!x.key.startsWith('__') && (k === 0 || fcons[k - 1].key.startsWith('__')) ? '<div class="fcat">Consoles</div>' : '')
     + `<button class="ftab ${k === fci ? 'on' : ''}" data-i="${k}" title="${esc(x.label)} (${x.games.length})${hasNew(x) ? ' · nouveau jeu' : ''}">${tabBadge(x)}${hasNew(x) ? '<i class="fnew"></i>' : ''}<span class="nm">${esc(x.label)}</span><span class="ct">${x.games.length}</span></button>`).join('');
   $('#f-items').innerHTML = fgames.map((g) => `<div class="fi" data-gid="${g.id}" style="--r:${g.ar || styleOf(g).ar}">${caseHTML(g)}<div class="rf" aria-hidden="true">${caseHTML(g)}</div></div>`).join('');
-  placeFlow(); renderInfo(); renderBottom(); renderUser();
+  placeFlow(); renderInfo(); renderUser();
   const on = $('#f-tabs .on');
   if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   if (on && $('#home').classList.contains('tv')) on.scrollIntoView({ block: 'nearest' });
@@ -2185,7 +2171,7 @@ function flowSet(i) {
   if (!fgames.length) return;
   fi = Math.max(0, Math.min(fgames.length - 1, i));
   fpos[fcons[fci].key] = fgames[fi].id;
-  placeFlow(); renderInfo(); renderBottom(); scheduleRA();
+  placeFlow(); renderInfo(); scheduleRA();
   sfx('move', fi);
 }
 const flowMove = (d) => flowSet(fi + d);
@@ -2236,13 +2222,6 @@ function renderInfo() {
   if (g.missing) parts.push('Fichier introuvable');
   $('#f-sub').textContent = parts.join(' · ');
   $('#prog').innerHTML = raLine(g);
-}
-function renderBottom() {
-  const s = stats(cur());
-  $('#bottom').innerHTML = `<div class="btile" data-b="0"><span class="ic">${ic('trophy')}</span><div><b>Trophées</b>` +
-    (raOn()
-      ? `<div class="t3"><span title="Points">${ic('star')} ${profile ? profile.TotalPoints : '–'}</span><span title="Ce jeu">${ic('gamepad')} ${s ? s.got.length + '/' + s.total : '–'}</span><span title="Débloqués (7 jours)">${ic('clock')} ${recent.length}</span></div>`
-      : '<br><small>Lier RetroAchievements</small>') + '</div></div>';
 }
 function renderUser() {
   const a = $('#avatar');
@@ -2552,7 +2531,7 @@ function openAmbDlg() {
 // son au survol des jeux, des consoles et des boutons
 let hoverEl = null;
 document.addEventListener('mouseover', (e) => {
-  const el = e.target.closest('.fi, .ftab, .sset, .btile, .lcard, .wch[data-gid], .wpill, .w-rb, .w-sb, .w-big, .w-arr');
+  const el = e.target.closest('.fi, .ftab, .sset, .lcard, .wch[data-gid], .wpill, .w-rb, .w-sb, .w-big, .w-arr');
   if (el === hoverEl) return;
   hoverEl = el;
   if (el && !el.classList.contains('cc') && !el.classList.contains('on')) sfx('hover', [...el.parentNode.children].indexOf(el));
@@ -4375,7 +4354,7 @@ api.onGameExit(({ id, seconds, short, saved }) => {
   }
   render();
   toast(short ? "L'émulateur s'est fermé tout de suite. Vérifie son chemin et ses arguments (Paramètres, Émulateurs)." : `Retour à Emuglob · ${fmtDur(seconds)} de jeu${saved && saved.tid && saved.action === 'saved' ? ' · sauvegarde copiée dans Emuglob' : ''}`);
-  if (g && g.raId > 0) loadProg(g, true).then(() => { renderInfo(); renderBottom(); });
+  if (g && g.raId > 0) loadProg(g, true).then(() => { renderInfo(); });
   refreshRA();
 });
 
@@ -4509,7 +4488,6 @@ $('#cs-list').onkeydown = (e) => {
 $('#cs-q').onkeydown = (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); const f = $('#cs-list [data-cid]'); if (f) f.focus(); } else if (e.key === 'Enter') { const f = $('#cs-list [data-cid]'); if (f) f.click(); } };
 
 /* ---------- événements ---------- */
-$('#bottom').onclick = (e) => { if (e.target.closest('.btile')) openTrophies(); };
 $('#btn-play').onclick = () => launch(cur());
 $('#btn-more').onclick = () => openMenu();
 $('#btn-sort').onclick = () => openSort();
@@ -4720,7 +4698,7 @@ window.addEventListener('focus', () => {
   if (!raOn()) return;
   refreshRA();
   const g = cur();
-  if (g && g.raId > 0) loadProg(g, true).then(() => { renderInfo(); renderBottom(); if (mode === 'trophies') renderTro(); });
+  if (g && g.raId > 0) loadProg(g, true).then(() => { renderInfo(); if (mode === 'trophies') renderTro(); });
 });
 
 function moveFocus(selector, dx, dy) {
