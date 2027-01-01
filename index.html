@@ -3428,21 +3428,25 @@ function localSecs() {
 // sections du profil dans l'ordre choisi (bouton Compte)
 const PRO_SECS = [['time', 'Mon temps de jeu'], ['last', 'Dernière partie'], ['week', '7 derniers jours'], ['top', 'Jeux les plus joués'], ['cons', 'Temps par console'], ['ra', 'RetroAchievements']];
 // 'ra' vit dans la carte du joueur : masquable, mais toujours en dernier ; une section ajoutée depuis se glisse après sa voisine par défaut
+// (proOrder2 : l'ancien ordre, cfg.proOrder, était fait pour l'ancienne page en une colonne, il n'est pas repris)
 function proOrder() {
-  const keys = PRO_SECS.map(([k]) => k), o = (cfg.proOrder || []).filter((k) => k !== 'ra' && keys.includes(k));
+  const keys = PRO_SECS.map(([k]) => k), o = (cfg.proOrder2 || []).filter((k) => k !== 'ra' && keys.includes(k));
   keys.forEach((k, i) => { if (!o.includes(k)) o.splice(k === 'ra' ? o.length : i ? o.indexOf(keys[i - 1]) + 1 : 0, 0, k); });
   return o;
 }
 // tuiles deux par deux dans l'ordre choisi ; les chiffres du temps de jeu prennent toute la largeur
 function proMain(secs) {
   const hid = new Set(cfg.proHidden || []), big = (k) => k === 'last' || k === 'top', out = [];
-  let row = [];
-  const flush = () => { if (row.length) out.push(`<div class="px-row ${row.length < 2 ? 'one' : !big(row[0]) && big(row[1]) ? 'inv' : ''}">${row.map((k) => secs[k]).join('')}</div>`); row = []; };
-  for (const k of proOrder()) {
-    if (hid.has(k) || !secs[k]) continue;
-    if (k === 'time') { flush(); out.push(secs[k]); } else { if (row.length && big(row[0]) && big(k)) flush(); row.push(k); if (row.length === 2) flush(); }
+  const left = proOrder().filter((k) => !hid.has(k) && secs[k]);
+  while (left.length) {
+    const k = left.shift();
+    if (k === 'time') { out.push(secs[k]); continue; }
+    // voisine : la suivante si elle est de l'autre largeur, sinon sa compagne habituelle, sinon la première possible plus bas
+    const fit = (x) => x && x !== 'time' && big(x) !== big(k), mate = { last: 'week', week: 'last', top: 'cons', cons: 'top' }[k];
+    const n = fit(left[0]) ? left[0] : left.includes(mate) ? mate : left.find(fit);
+    if (n) left.splice(left.indexOf(n), 1);
+    out.push(`<div class="px-row ${!n ? 'one' : big(k) ? '' : 'inv'}">${secs[k]}${n ? secs[n] : ''}</div>`);
   }
-  flush();
   return out.join('');
 }
 function openProOrder() {
@@ -3460,9 +3464,9 @@ function openProOrder() {
     if (b.dataset.a === 'up' && i > 0) [o[i - 1], o[i]] = [o[i], o[i - 1]];
     else if (b.dataset.a === 'down' && i < o.length - 1) [o[i + 1], o[i]] = [o[i], o[i + 1]];
     else if (b.dataset.a === 'hide') { const h = new Set(cfg.proHidden || []); h.has(k) ? h.delete(k) : h.add(k); cfg.proHidden = [...h]; }
-    cfg.proOrder = o; apply();
+    cfg.proOrder2 = o; apply();
   };
-  $('#pp-reset').onclick = () => { delete cfg.proOrder; delete cfg.proHidden; apply(); };
+  $('#pp-reset').onclick = () => { delete cfg.proOrder2; delete cfg.proHidden; apply(); };
   $('#pp-acc').onclick = () => { d.close(); openSettings(); };
   $('#pp-ok').onclick = () => d.close();
   refresh(); d.showModal();
