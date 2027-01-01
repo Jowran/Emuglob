@@ -468,13 +468,18 @@
   #home.tc .ftab:hover .cbadge, #home.tc .ftab.on .cbadge { border-radius:14px; }
   #home.tc.th .ftabs-wrap { width:68px; z-index:9;   /* sous les pages (.overlay = 10) */ transition:width .18s ease, background .18s; }
   #home.tc.th .ftabs-wrap:hover { width:250px; background:rgba(16,11,36,.92); }
-  #home.tc.th .ftabs-wrap:hover .ftabs { align-items:stretch; padding:10px 8px; }
-  #home.tc.th .ftabs-wrap:hover .ftab { width:100%; display:flex; gap:12px; padding:3px 8px 3px 3px; }
+  /* mêmes marges repliée ou dépliée : les bulles ne bougent pas d'un pixel au survol */
+  #home.tc.th .ftabs { align-items:flex-start; gap:0; padding:7px 8px; }
+  #home.tc.th .ftab { padding:3px; }
+  #home.tc.th .fnew { top:3px; left:39px; }
+  #home.tc.th .fcat { align-self:flex-start; margin:7px 11px; }
+  #home.tc.th .ftabs-wrap:hover .ftabs { align-items:stretch; }
+  #home.tc.th .ftabs-wrap:hover .ftab { width:100%; display:flex; gap:12px; padding-right:8px; }
   #home.tc.th .ftabs-wrap:hover .ftab:hover { background:rgba(255,255,255,.07) !important; }
   #home.tc.th .ftabs-wrap:hover .ftab.on { background:rgba(255,255,255,.14) !important; }
   #home.tc.th .ftabs-wrap:hover .nm, #home.tc.th .ftabs-wrap:hover .ct { display:block; white-space:nowrap; }
   #home.tc.th .ftabs-wrap:hover .nm { flex:1; color:#fff; font-size:14px; }
-  #home.tc.th .ftabs-wrap:hover .fcat { width:auto; align-self:stretch; margin:4px 8px; }
+  #home.tc.th .ftabs-wrap:hover .fcat { width:auto; align-self:stretch; }
   /* fenêtre « Barre des consoles » */
   #dlg-tabs { width:min(560px, 92vw); }
   .tmodes { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
