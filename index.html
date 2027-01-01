@@ -609,7 +609,7 @@
   #gview { flex:1; position:relative; background:#000; }
   body.immersive #gbar, body.immersive #gquick { display:none; }
   /* manette : contour sur l'élément choisi (pop-ups, Succès, Amis, Profil, barre en jeu) ; disparaît dès que la souris bouge */
-  body.padnav dialog :focus:not(dialog), body.padnav #ov-tro :focus, body.padnav #ov-fr :focus, body.padnav #ov-pro :focus, body.padnav #game :focus, body.padnav #m-list :focus { outline:3px solid var(--acc); outline-offset:2px; }
+  body.padnav dialog :focus:not(dialog), body.padnav #ov-tro :focus, body.padnav #ov-fr :focus, body.padnav #ov-pro :focus, body.padnav #ov-pk :focus, body.padnav #game :focus, body.padnav #m-list :focus { outline:3px solid var(--acc); outline-offset:2px; }
   body.padbar #gbar { box-shadow:inset 0 -3px 0 var(--acc); }
   #osk { position:fixed; inset:auto 0 24px 0; margin:0 auto; width:min(720px, calc(100vw - 32px)); padding:14px; border:1px solid #3a3560; border-radius:16px; background:#1d1840; color:#fff; box-shadow:0 18px 40px rgba(0,0,0,.6); z-index:99999; overflow:visible; }
   #osk:not(.open) { display:none; }
@@ -1051,7 +1051,7 @@
 <div id="f-hero"><i></i></div>
 <div id="top">
   <div class="brand"><img src="assets/logo.svg" alt="" onerror="this.remove()">EMUGLOB</div>
-  <div><span class="tab on" id="tab-jeux">Jeux</span><span class="tab" id="tab-fr">Amis</span><span class="tab" id="tab-set">Paramètres</span><span class="tab" id="tab-tro">Succès</span><span class="tab" id="tab-pk">Pokédex</span></div>
+  <div><span class="tab on" id="tab-jeux">Jeux</span><span class="tab" id="tab-fr">Amis</span><span class="tab" id="tab-set">Paramètres</span><span class="tab" id="tab-tro">Succès</span></div>
   <div class="sp"></div>
   <button class="btn round" id="btn-sort" title="Trier / filtrer"><i data-ic="sort"></i></button>
   <div id="searchbox"><i data-ic="search"></i><input id="q" placeholder="Rechercher un jeu…" autocomplete="off" spellcheck="false"><div id="q-res" hidden></div></div>
@@ -1103,7 +1103,10 @@
   <div id="sh-wfoot"><button class="w-big l" id="sh-whome">Accueil</button><div class="w-mid"><button class="w-sb" id="sh-wfav" title="Favori"><i data-ic="star"></i></button><button class="w-sb" id="sh-wach" title="Succès"><i data-ic="trophy"></i></button><button class="w-sb" id="sh-wmore" title="Options"><i data-ic="more"></i></button></div><button class="w-big r" id="sh-wplay">Jouer</button></div>
 </div>
 
-<div class="overlay" id="ov-pk" hidden><div id="pk-body" style="width:100%;height:100%;overflow:auto;padding:80px 32px 32px;box-sizing:border-box"></div></div>
+<div class="overlay" id="ov-pk" hidden>
+  <div class="ovh"><h2>Pokédex</h2><button id="pk-close" title="Retour au profil"><i data-ic="close"></i> Retour</button></div>
+  <div id="pk-body" style="flex:1;min-height:0;overflow:auto"></div>
+</div>
 <div class="overlay" id="ov-tro" hidden>
   <div class="ovh" id="tro-head"></div>
   <div class="ovb" id="tro-body"></div>
@@ -1120,7 +1123,7 @@
 <div id="g-resume" hidden><button id="gr-go" title="Revenir au jeu"><i data-ic="play"></i> Reprendre <b id="gr-title" translate="no"></b></button><button id="gr-stop" title="Fermer le jeu"><i data-ic="close"></i></button></div>
 
 <div class="overlay" id="ov-pro" hidden>
-  <div class="ovh"><h2 id="pro-title">Mon profil</h2><button id="pro-bdg" title="Tous mes badges"><i data-ic="trophy"></i> Badges</button><button id="pro-acc" title="Organiser le profil"><i data-ic="user"></i> Compte</button><button id="pro-close"><i data-ic="close"></i> Fermer</button></div>
+  <div class="ovh"><h2 id="pro-title">Mon profil</h2><button id="pro-bdg" title="Tous mes badges"><i data-ic="trophy"></i> Badges</button><button id="pro-pk" title="Pokédex"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h6M15 12h6"/><circle cx="12" cy="12" r="3"/></svg> Pokédex</button><button id="pro-acc" title="Organiser le profil"><i data-ic="user"></i> Compte</button><button id="pro-close"><i data-ic="close"></i> Fermer</button></div>
   <div class="ovb" id="pro-body"></div>
 </div>
 
@@ -2787,7 +2790,7 @@ function setAllOpen(v) {
   save(); renderLib();
 }
 function setTop(name) {
-  ['jeux', 'fr', 'set', 'tro', 'pk'].forEach((k) => $('#tab-' + k).classList.toggle('on', k === name));
+  ['jeux', 'fr', 'set', 'tro'].forEach((k) => $('#tab-' + k).classList.toggle('on', k === name));
   $('#btn-sort').hidden = name !== 'jeux';   // le tri ne concerne que l'accueil
 }
 function closeOv() {
@@ -3071,7 +3074,7 @@ async function openProfile() {
   if (!raOn()) proUser = null;
   const u = proUser, up = u ? { u } : {};
   $('#pro-title').textContent = u ? T('Profil de {}').replace('{}', u) : T('Mon profil');
-  $('#pro-acc').style.display = u ? 'none' : '';
+  $('#pro-acc').style.display = $('#pro-pk').style.display = u ? 'none' : '';
   $('#pro-close').lastChild.textContent = u ? ' ' + T('Retour') : ' ' + T('Fermer');
   $('#pro-bdg').style.display = raOn() ? '' : 'none'; $('#pro-bdg').classList.toggle('on', proView === 'badges');
   if (!raOn()) { proView = 'main'; $('#pro-body').innerHTML = proPage(proCard('<p class="muted">Lie ton compte RetroAchievements pour voir tes points et tes succès ici.</p><button class="fb" id="pro-link">Lier mon compte</button>'), proMain(localSecs())); return; }
@@ -4538,9 +4541,11 @@ $('#set-body').onclick = (e) => {
   it.act(t);
 };
 $('#tab-tro').onclick = openTrophies;
-$('#tab-pk').onclick = openPokedex;
+$('#pro-pk').onclick = openPokedex;
+const closePokedex = () => { proUser = null; proView = 'main'; openProfile(); };   // le Pokédex s'ouvre depuis le profil : on y revient
+$('#pk-close').onclick = closePokedex;
 async function openPokedex() {
-  closeOv(); mode = 'pokedex'; setTop('pk'); $('#ov-pk').hidden = false;
+  closeOv(); mode = 'pokedex'; setTop(''); $('#ov-pk').hidden = false;
   const box = $('#pk-body'); box.textContent = 'Lecture des sauvegardes…';
   let d; try { d = await api.pokedex(); } catch { box.textContent = 'Lecture impossible.'; return; }
   if (!d.saves.length) { box.textContent = 'Aucun Pokémon capturé. Sauvegarde dans le jeu, puis ferme l’émulateur.'; return; }
@@ -4590,6 +4595,10 @@ async function openPokedex() {
     else if (t.dataset.gen !== undefined) { gen = Number(t.dataset.gen); sel = G[gen][2]; $('#pk-grid').scrollTop = 0; }
     else game = t.dataset.game;
     draw();
+    if (document.body.classList.contains('padnav')) {   // manette : la grille vient d'être redessinée, on garde le curseur au même endroit
+      const same = (x) => ['n', 'gen', 'game'].every((k) => x.dataset[k] === t.dataset[k]);
+      padFocus([...box.querySelectorAll('[data-n],[data-gen],[data-game]')].find(same));
+    }
   };
   draw();
 }
@@ -4736,6 +4745,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape' && mode === 'sheet') return closeSheet();
+  if (e.key === 'Escape' && mode === 'pokedex') return closePokedex();
   if (e.key === 'Escape' && mode !== 'home') return closeOv();
   if (mode === 'sheet' && e.key === 'Enter' && e.target.tagName !== 'BUTTON' && !sheetGame.virtual) { e.preventDefault(); const g = sheetGame; closeOv(); return launch(g); }
   if (e.target.tagName === 'INPUT') return;
@@ -4846,7 +4856,7 @@ const topDialog = () => [...document.querySelectorAll('dialog[open]')].pop();
 // gâchettes LT / RT : onglet précédent / suivant de la barre du haut
 const TOP_TABS = [() => closeOv(), () => openFriends(), () => openSettingsPanel(), () => openTrophies()];
 function topTab(d) {
-  const i = mode === 'friends' || mode === 'profile' ? 1 : mode === 'settings' ? 2 : mode === 'trophies' ? 3 : 0;
+  const i = mode === 'friends' || mode === 'profile' || mode === 'pokedex' ? 1 : mode === 'settings' ? 2 : mode === 'trophies' ? 3 : 0;
   TOP_TABS[(i + d + 4) % 4]();
 }
 function padSearch() { const q = $('#q'); if (isWii()) document.body.classList.add('wsrch'); q.focus(); oskOpen(q); }
@@ -4989,10 +4999,10 @@ function pad() {
       if (a && !sheetGame.virtual) { const g = sheetGame; closeOv(); launch(g); }
       if (y && sheetGame && !sheetGame.virtual) { toggleFav(sheetGame); renderSheet(); }
       if (b) closeSheet();
-    } else if (mode === 'trophies' || mode === 'friends' || mode === 'profile') {
-      const ov = $(mode === 'friends' ? '#ov-fr' : mode === 'profile' ? '#ov-pro' : '#ov-tro');
-      padGeneric(ov, step, dx, dy, a, ov.querySelector('.ovb'));
-      if (b) closeOv();
+    } else if (mode === 'trophies' || mode === 'friends' || mode === 'profile' || mode === 'pokedex') {
+      const ov = $({ friends: '#ov-fr', profile: '#ov-pro', pokedex: '#ov-pk' }[mode] || '#ov-tro');
+      padGeneric(ov, step, dx, dy, a, mode === 'pokedex' ? $('#pk-grid') : ov.querySelector('.ovb'));
+      if (b) mode === 'pokedex' ? closePokedex() : closeOv();
     }
     if (step && !homeNav) lastMove = t;
     if (!dlg && !hadOsk && mode !== 'game') {

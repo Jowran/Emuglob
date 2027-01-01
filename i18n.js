@@ -217,7 +217,7 @@
     'Membre depuis le': 'Member since', 'Temps de jeu total': 'Total play time', 'Cette semaine': 'This week', 'Ce mois-ci': 'This month', 'Parties lancées': 'Sessions started',
     'Jeux lancés': 'Games started', 'Durée moyenne': 'Average length', 'Mon temps de jeu': 'My play time', 'Dernière partie': 'Last session', 'Jeux les plus joués': 'Most played games',
     'Organiser le profil': 'Arrange profile', 'Ordre des sections (↑ ↓ pour déplacer)': 'Section order (↑ ↓ to move)', 'Compte RetroAchievements': 'RetroAchievements account',
-    'Badges récents': 'Recent badges', '7 derniers jours': 'Last 7 days', 'Jeu retiré': 'Removed game',
+    'Badges récents': 'Recent badges', 'Retour au profil': 'Back to profile', '7 derniers jours': 'Last 7 days', 'Jeu retiré': 'Removed game',
     'Ordre par défaut': 'Default order', 'Mes badges': 'My badges', 'Tous mes badges': 'All my badges', "Aucun badge pour l'instant.": 'No badges yet.', 'Masquer': 'Hide', 'Afficher': 'Show', 'Monter': 'Move up', 'Descendre': 'Move down',
     'Voir le profil': 'View profile', 'Retour': 'Back', '(succès débloqués)': '(achievements unlocked)',
     'Badges': 'Badges', 'Maîtrisés': 'Mastered', 'Complétés': 'Completed', 'Terminés': 'Beaten', 'Événements': 'Events', 'Site': 'Site', 'Événement': 'Event',
