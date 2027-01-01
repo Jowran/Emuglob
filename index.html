@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Emuglob</title>
 <script src="i18n.js"></script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://studio.mii.nintendo.com https://mii-studio.akamaized.net https://media.retroachievements.org https://static.retroachievements.org https://retroachievements.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://raw.githubusercontent.com https://studio.mii.nintendo.com https://mii-studio.akamaized.net https://media.retroachievements.org https://static.retroachievements.org https://retroachievements.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <style>
   :root { --t:clamp(110px,9vw,150px); --T:clamp(200px,17.3vw,290px); --muted:#b9b4d4; --glass:rgba(24,18,48,.6); --glow:rgba(95,180,255,.75); }
   * { box-sizing:border-box; }
@@ -44,7 +44,8 @@
   @property --th4 { syntax:'<color>'; inherits:true; initial-value:#e0785a; }
   body::before { content:""; position:fixed; inset:0; pointer-events:none;
     background:linear-gradient(90deg,rgba(8,6,24,.7),rgba(8,6,24,.1) 65%), linear-gradient(0deg,rgba(8,6,24,.7),transparent 45%); }
-  #top, #row, #info, #bottom { position:relative; }
+  #top, #row, #info { position:relative; }
+  .muted { color:var(--muted); }
   #top { display:flex; align-items:center; gap:24px; padding:20px 56px 0; height:84px; }
   .brand { font-weight:800; letter-spacing:4px; font-size:18px; padding-right:24px; border-right:1px solid rgba(255,255,255,.3); }
   .brand { display:flex; align-items:center; gap:12px; } .brand img { width:30px; height:30px; border-radius:8px; }
@@ -70,14 +71,6 @@
   .btn { background:var(--glass); border:2px solid transparent; color:#fff; border-radius:40px; height:54px; font-size:20px; font-weight:600; font-family:inherit; cursor:pointer; padding:0 64px; backdrop-filter:blur(8px); }
   .btn.round { width:54px; padding:0; font-size:24px; }
   .btn:hover { border-color:#fff; }
-  #bottom { margin-top:auto; display:flex; gap:16px; padding:0 56px 32px; }
-  .btile { flex:1; min-width:0; max-width:270px; height:126px; background:var(--glass); border:2px solid transparent; border-radius:18px; padding:14px 16px; cursor:pointer; backdrop-filter:blur(8px); display:flex; flex-direction:column; justify-content:space-between; }
-  .btile:hover { border-color:rgba(255,255,255,.5); }
-  .btile.bsel { border-color:#fff; box-shadow:0 0 16px var(--glow); }
-  .btile .ic { font-size:26px; }
-  .btile b { font-size:17px; }
-  .btile small, .muted { color:var(--muted); }
-  .t3 { display:flex; gap:14px; font-size:15px; margin-top:4px; }
   .overlay { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; padding:100px 56px 26px; background:linear-gradient(180deg,#0f0b2c 0%,#1a1040 55%,#2a1442 100%); }
   .overlay[hidden] { display:none; }
   /* fond ambiant : halos doux aux couleurs du thème (accent + console), sous le contenu des pages */
@@ -356,7 +349,6 @@
   .btn.round .ico { width:26px; height:26px; }
   .ovh button { display:inline-flex; align-items:center; gap:6px; }
   .lhead .ch { display:inline-flex; }
-  .t3 span { display:inline-flex; align-items:center; gap:5px; }
   #set-body { padding:4px 8px 8px; }
   .sgrp { margin-bottom:22px; }
   .sgrp h3 { margin:0 0 10px 4px; font-size:12px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); }
@@ -433,7 +425,7 @@
   /* modes verticaux de la barre des consoles (Paramètres › Affichage des consoles) */
   #home.tv { display:grid; grid-template-columns:270px minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto; column-gap:8px; }
   #home.tv.tc { grid-template-columns:76px minmax(0,1fr); }
-  #home.tv > .fstage, #home.tv > .finfo, #home.tv > #bottom { grid-column:2; }
+  #home.tv > .fstage, #home.tv > .finfo { grid-column:2; }
   #home.tv .ftabs-wrap { grid-column:1; grid-row:1 / -1; margin:14px 0 16px 40px; flex-direction:column; align-items:stretch; min-height:0;
     background:rgba(16,11,36,.55); border:1px solid rgba(255,255,255,.08); border-radius:14px; backdrop-filter:blur(8px); }
   #home.tv .farr { display:none !important; }
@@ -468,13 +460,18 @@
   #home.tc .ftab:hover .cbadge, #home.tc .ftab.on .cbadge { border-radius:14px; }
   #home.tc.th .ftabs-wrap { width:68px; z-index:9;   /* sous les pages (.overlay = 10) */ transition:width .18s ease, background .18s; }
   #home.tc.th .ftabs-wrap:hover { width:250px; background:rgba(16,11,36,.92); }
-  #home.tc.th .ftabs-wrap:hover .ftabs { align-items:stretch; padding:10px 8px; }
-  #home.tc.th .ftabs-wrap:hover .ftab { width:100%; display:flex; gap:12px; padding:3px 8px 3px 3px; }
+  /* mêmes marges repliée ou dépliée : les bulles ne bougent pas d'un pixel au survol */
+  #home.tc.th .ftabs { align-items:flex-start; gap:0; padding:7px 8px; }
+  #home.tc.th .ftab { padding:3px; }
+  #home.tc.th .fnew { top:3px; left:39px; }
+  #home.tc.th .fcat { align-self:flex-start; margin:7px 11px; }
+  #home.tc.th .ftabs-wrap:hover .ftabs { align-items:stretch; }
+  #home.tc.th .ftabs-wrap:hover .ftab { width:100%; display:flex; gap:12px; padding-right:8px; }
   #home.tc.th .ftabs-wrap:hover .ftab:hover { background:rgba(255,255,255,.07) !important; }
   #home.tc.th .ftabs-wrap:hover .ftab.on { background:rgba(255,255,255,.14) !important; }
   #home.tc.th .ftabs-wrap:hover .nm, #home.tc.th .ftabs-wrap:hover .ct { display:block; white-space:nowrap; }
   #home.tc.th .ftabs-wrap:hover .nm { flex:1; color:#fff; font-size:14px; }
-  #home.tc.th .ftabs-wrap:hover .fcat { width:auto; align-self:stretch; margin:4px 8px; }
+  #home.tc.th .ftabs-wrap:hover .fcat { width:auto; align-self:stretch; }
   /* fenêtre « Barre des consoles » */
   #dlg-tabs { width:min(560px, 92vw); }
   .tmodes { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
@@ -495,15 +492,12 @@
   #dlg-amb input[type=range] { padding:0; accent-color:#8f7bff; }
   #dlg-amb .vol { display:flex; align-items:center; gap:10px; } #dlg-amb .vol span { width:42px; text-align:right; color:var(--muted); font-size:13px; }
   #home .fstage { flex:1; min-height:0; }
-  #home .finfo { flex:none; padding:4px 56px 0; }
+  #home .finfo { flex:none; padding:4px 56px 26px; }
   #prog { justify-content:center; }
   .actions { justify-content:center; margin-top:8px; }
   #home #f-title { font-size:26px; }
   .btn { height:42px; padding:0 48px; font-size:17px; }
   .btn.round { width:42px; padding:0; }
-  #bottom { flex:none; display:flex; align-items:center; gap:24px; padding:6px 56px 16px; margin-top:0; }
-  #bottom .btile { flex-direction:row; justify-content:flex-start; align-items:center; gap:14px; height:62px; min-width:230px; max-width:none; padding:0 18px; flex:none; }
-  #bottom .fhints { flex:1; padding:0; justify-content:flex-end; }
   #top { z-index:30; }
   #searchbox { position:relative; display:flex; align-items:center; gap:8px; width:260px; height:40px; padding:0 14px; border-radius:22px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.22); transition:width .2s, background .2s, border-color .2s; }
   #searchbox:focus-within { width:380px; background:rgba(255,255,255,.2); border-color:#fff; }
@@ -522,37 +516,62 @@
   .qx { min-width:0; }
   .qx b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; font-size:14px; }
   .qx small { color:var(--muted); font-size:12px; }
-  .pro-head { display:flex; gap:18px; align-items:center; margin-bottom:20px; }
-  .pro-head .av { width:88px; height:88px; flex:none; }
-  .pro-head h3 { margin:0; font-size:26px; }
-  .pro-head small { color:var(--muted); display:block; }
-  .pro-strip { margin-left:auto; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; max-width:62%; padding:10px 14px; border-radius:16px; background:rgba(0,0,0,.25); }
-  .pro-strip .sb { width:52px; height:52px; border-radius:10px; border:3px solid #64748b; overflow:hidden; display:grid; place-items:center; background:#2a2350; box-sizing:border-box; transition:transform .15s; }
+  /* profil : carte du joueur à gauche, tuiles à droite */
+  .pro { --gold:#ffc83d; --soft:#ddd8f2; --acc2:#e0785a; display:grid; grid-template-columns:330px minmax(0,1fr); gap:18px; }
+  .pro h4 { margin:0 0 12px; font-size:12px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  .pro h4 span { letter-spacing:0; text-transform:none; font-weight:400; }
+  .pro small { color:var(--muted); font-size:12px; }
+  .pro u { display:block; height:5px; border-radius:3px; background:rgba(128,128,160,.25); overflow:hidden; text-decoration:none; }
+  .pro u i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,var(--acc),var(--acc2)); }
+  body[data-th] .pro { --acc2:var(--amb2); }
+  .px-c { min-width:0; box-sizing:border-box; padding:18px 20px; border-radius:16px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.09); }
+  .px-id { align-self:start; text-align:center; }
+  .px-id .av { width:132px; height:132px; margin:10px auto 18px; display:flex; align-items:center; justify-content:center; font-size:48px; font-weight:700; color:#fff; box-shadow:0 0 0 3px #1a1040, 0 0 0 6px var(--acc), 0 10px 30px rgba(0,0,0,.4); }
+  .px-id h3 { margin:0 0 4px; font-size:28px; line-height:1.15; overflow-wrap:anywhere; }
+  .px-id p { margin:2px 0 6px; overflow-wrap:anywhere; } .px-id > small { display:block; }
+  .px-id .fb { margin-top:10px; }
+  .px-pts { margin:16px 0 14px; padding:12px; border-radius:12px; background:rgba(0,0,0,.22); }
+  .px-pts b { display:block; font-size:32px; line-height:1.1; color:var(--gold); }
+  .px-two { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .px-two b { display:block; font-size:18px; }
+  .px-id h4 { margin-top:18px; }
+  .pro-strip { display:flex; flex-wrap:wrap; justify-content:center; gap:9px; }
+  .pro-strip .sb { width:46px; height:46px; border-radius:10px; border:3px solid #64748b; overflow:hidden; display:grid; place-items:center; background:#2a2350; box-sizing:border-box; transition:transform .15s; }
   .pro-strip .sb[data-bi] { cursor:pointer; } .pro-strip .sb:hover { transform:translateY(-3px) scale(1.06); }
   .pro-strip .sb img { width:100%; height:100%; display:block; }
   .pro-strip .sb.b-mastery { border-color:#ffc83d; box-shadow:0 0 10px rgba(255,200,61,.4); } .pro-strip .sb.b-completion { border-color:#cbd5e1; }
   .pro-strip .sb.b-beaten { border-color:#8f7bff; } .pro-strip .sb.b-event { border-color:#22c55e; }
+  .px-main { display:flex; flex-direction:column; gap:18px; min-width:0; } .px-main > h3 { margin:0; }
+  .px-row { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:18px; } .px-row.inv { grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); } .px-row.one { grid-template-columns:minmax(0,1fr); }
+  .px-kp { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; }
+  .px-kp div { padding:14px 16px; border-radius:14px; background:rgba(255,255,255,.07); }
+  .px-kp b { display:block; font-size:22px; color:var(--gold); white-space:nowrap; }
+  .px-note { margin:8px 0 0; font-size:12px; }
+  .px-last { position:relative; isolation:isolate; display:flex; gap:20px; align-items:center; min-width:0; min-height:190px; box-sizing:border-box; padding:20px; border-radius:16px; overflow:hidden; border:1px solid rgba(255,255,255,.09); background:#1a1040; color:#fff; }
+  .px-last .bg { position:absolute; inset:-30px; z-index:-1; background:center/cover; filter:blur(22px) brightness(.38) saturate(1.2); }
+  .px-last .c { width:150px; height:150px; flex:none; border-radius:12px; background:center/cover; box-shadow:0 12px 26px rgba(0,0,0,.5); cursor:pointer; }
+  .px-last > div { min-width:0; } .px-last h4, .px-last small { color:#ddd8f2; } .px-last h4 { margin-bottom:6px; }
+  .px-last b { display:block; font-size:22px; line-height:1.2; overflow-wrap:anywhere; } .px-last small { display:block; margin-top:6px; }
+  .px-last button { margin-top:14px; height:38px; padding:0 22px; border:0; border-radius:20px; background:var(--acc); color:#fff; font:inherit; font-weight:600; cursor:pointer; } .px-last button:hover { filter:brightness(1.15); }
+  .px-wk { display:flex; gap:10px; height:150px; }
+  .px-wk div { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:5px; }
+  .px-wk i { flex:0 1 auto; width:100%; max-width:44px; border-radius:7px 7px 3px 3px; background:var(--acc); } .px-wk .now i { background:linear-gradient(0deg,var(--acc),var(--acc2)); }
+  .px-wk em { font-style:normal; font-size:11px; white-space:nowrap; color:var(--soft); }
+  .px-lst { display:flex; flex-direction:column; gap:4px; margin:0 -8px -6px; }
+  .px-lst > div { display:flex; align-items:center; gap:14px; padding:4px 8px; border-radius:12px; cursor:pointer; transition:background .15s; } .px-lst > div:hover { background:rgba(128,128,160,.16); }
+  .px-lst em { width:14px; font-style:normal; font-weight:700; color:var(--muted); } .px-lst > div:first-child em { color:var(--gold); }
+  .px-lst .c { width:46px; height:46px; flex:none; border-radius:10px; background:#1a163f center/cover; }
+  .px-lst .t { flex:1; min-width:0; } .px-lst .t b, .px-lst .t small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .px-lst u { margin-top:5px; }
+  .px-lst strong { min-width:92px; text-align:right; white-space:nowrap; font-size:16px; color:var(--gold); }
+  .px-cons { display:flex; flex-direction:column; gap:14px; } .px-cons span { display:flex; justify-content:space-between; gap:10px; margin-bottom:6px; font-size:14px; } .px-cons small { white-space:nowrap; }
+  body.light .pro { --gold:#a15c00; --soft:#4a5164; } body.light .px-c, body.light .px-kp div { background:rgba(255,255,255,.7); border-color:rgba(0,0,0,.08); }
+  body.light .px-pts { background:rgba(0,0,0,.05); } body.light .px-id .av { box-shadow:0 0 0 3px #fff, 0 0 0 6px var(--acc), 0 8px 20px rgba(0,0,0,.15); }
+  body[data-th=wii] .px-c, body[data-th=wii] .px-kp div { background:#fff; border:3px solid #dde2e6; border-radius:24px; } body[data-th=wii] .px-last { border-radius:24px; }
+  @media (max-width:1500px) { .px-kp { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+  @media (max-width:1200px) { .pro { grid-template-columns:260px minmax(0,1fr); } .px-row, .px-row.inv { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:800px) { .pro { grid-template-columns:minmax(0,1fr); } }
+  @media (min-width:2400px) { .pro { zoom:1.42; } }
   #pro-bdg.on { border-color:#ffc83d; }
   #pp-list .trow.off .tl { opacity:.45; }
-  .stats { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px,1fr)); gap:12px; margin-bottom:24px; }
-  .st { background:rgba(255,255,255,.07); border-radius:14px; padding:14px 16px; }
-  .st b { display:block; font-size:26px; color:#ffc83d; }
-  .st small { color:var(--muted); }
-  .pgrid { display:grid; grid-template-columns:repeat(3, minmax(0,290px)); gap:14px; margin-bottom:24px; }
-  .pcard { position:relative; display:flex; flex-direction:column; min-height:136px; padding:12px 14px 10px; border-radius:16px; background:rgba(255,255,255,.07); cursor:pointer; overflow:hidden; transition:background .15s, transform .15s; }
-  .pcard:hover { background:rgba(255,255,255,.12); transform:translateY(-2px); }
-  .pc-top { display:flex; gap:12px; align-items:flex-start; justify-content:space-between; }
-  .pc-top b { font-size:14px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-  .pc-art { width:44px; height:44px; flex:none; border-radius:10px; background-size:cover; background-position:center; box-shadow:0 4px 12px rgba(0,0,0,.35); }
-  .pc-time { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:24px; font-weight:700; color:#ffc83d; padding:4px 0; }
-  .pc-time small { font-size:12px; font-weight:400; color:var(--muted); min-height:14px; }
-  .pc-1 { font-size:18px; margin-right:6px; vertical-align:middle; }
-  .pc-cons { align-self:flex-end; font-size:12px; color:var(--muted); }
-  .pc-bar { position:absolute; left:0; right:0; bottom:0; height:3px; background:rgba(255,255,255,.08); }
-  .pc-bar i { display:block; height:100%; background:#ffc83d; }
-  .cgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px,1fr)); gap:10px; margin-bottom:24px; }
-  .ccard { position:relative; padding:12px 14px 14px; border-radius:12px; background:rgba(255,255,255,.07); overflow:hidden; display:flex; flex-direction:column; gap:2px; }
-  .ccard b { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .ccard span { font-size:20px; font-weight:700; } .ccard small { color:var(--muted); font-size:12px; }
   .bfilt { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
   .bfilt button { background:rgba(255,255,255,.08); color:inherit; border:1px solid transparent; border-radius:18px; padding:5px 12px; cursor:pointer; font:inherit; font-size:13px; }
   .bfilt button.on { border-color:#ffc83d; background:rgba(255,200,61,.14); } .bfilt small { color:var(--muted); margin-left:2px; }
@@ -566,8 +585,7 @@
   .badge.b-event img, .badge.b-event .bph { border-color:#22c55e; }
   .badge b { font-size:12px; font-weight:600; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .badge small { font-size:11px; color:var(--muted); }
-  body.light .pcard, body.light .ccard, body.light .badge, body.light .bfilt button { background:rgba(255,255,255,.7); }
-  @media (max-width:760px) { .pgrid { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  body.light .badge, body.light .bfilt button { background:rgba(255,255,255,.7); }
   #game { position:fixed; inset:0; z-index:50; background:#000; display:flex; flex-direction:column; }
   #game[hidden] { display:none; }
   #g-resume { position:fixed; right:28px; bottom:24px; z-index:40; display:flex; align-items:center; gap:4px; padding:4px; background:#12102a; border:1px solid #3a3560; border-radius:999px; box-shadow:0 8px 28px rgba(0,0,0,.45); max-width:min(520px, calc(100vw - 56px)); }
@@ -585,7 +603,7 @@
   #gview { flex:1; position:relative; background:#000; }
   body.immersive #gbar, body.immersive #gquick { display:none; }
   /* manette : contour sur l'élément choisi (pop-ups, Succès, Amis, Profil, barre en jeu) ; disparaît dès que la souris bouge */
-  body.padnav dialog :focus:not(dialog), body.padnav #ov-tro :focus, body.padnav #ov-fr :focus, body.padnav #ov-pro :focus, body.padnav #game :focus, body.padnav #m-list :focus { outline:3px solid var(--acc); outline-offset:2px; }
+  body.padnav dialog :focus:not(dialog), body.padnav #ov-tro :focus, body.padnav #ov-fr :focus, body.padnav #ov-pro :focus, body.padnav #ov-pk :focus, body.padnav #game :focus, body.padnav #m-list :focus { outline:3px solid var(--acc); outline-offset:2px; }
   body.padbar #gbar { box-shadow:inset 0 -3px 0 var(--acc); }
   #osk { position:fixed; inset:auto 0 24px 0; margin:0 auto; width:min(720px, calc(100vw - 32px)); padding:14px; border:1px solid #3a3560; border-radius:16px; background:#1d1840; color:#fff; box-shadow:0 18px 40px rgba(0,0,0,.6); z-index:99999; overflow:visible; }
   #osk:not(.open) { display:none; }
@@ -622,7 +640,7 @@
   /* ---------- thèmes globaux (Paramètres › Thèmes et sons) ---------- */
   body { --acc:#5b46d6; }
   body[data-th] .tab.on { border-color:var(--acc); }
-  body[data-th] .btn:hover, body[data-th] .btile.bsel { border-color:var(--acc); }
+  body[data-th] .btn:hover { border-color:var(--acc); }
   body[data-th] .ovh .on, body[data-th] #c-tabs button.on, body[data-th] [style*="#5b46d6"] { background:var(--acc) !important; border-color:var(--acc) !important; }
   body[data-th] .ovh button:hover, body[data-th] dialog button:hover { border-color:var(--acc); }
   body[data-th] #m-list button.sel, body[data-th] #btn-sort.act { box-shadow:inset 0 0 0 2px var(--acc); }
@@ -664,8 +682,7 @@
   body.light .tab.on { color:#111; }
   body.light .ib, body.light .btn { color:#1f2433; }
   body.light .btn { box-shadow:0 2px 10px rgba(0,0,0,.08); }
-  body.light .btile { box-shadow:0 2px 12px rgba(0,0,0,.06); }
-  body.light .btile.bsel, body.light .btn:hover { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc); }
+  body.light .btn:hover { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc); }
   body.light #avatar { color:#fff; }
   body.light #searchbox { background:rgba(255,255,255,.75); border-color:rgba(0,0,0,.1); }
   body.light #searchbox input { color:#1f2433; }
@@ -769,7 +786,6 @@
   #home.lg #prog { grid-area:p; justify-content:flex-start; }
   #home.lg #prog:empty { display:none; }
   #home.lg .actions { grid-area:a; margin:0; }
-  #home.lg #bottom, #home.lh #bottom { display:none; }
   /* Vitrine : grand visuel du jeu, rangée de jaquettes en bas, pensée pour la manette */
   body.lh #f-hero { display:block; position:fixed; inset:0; pointer-events:none; overflow:hidden; }
   #f-hero i { position:absolute; inset:-80px; background:center/cover no-repeat; filter:blur(60px) saturate(1.4) brightness(.8); opacity:.45; transition:opacity .5s;
@@ -1046,7 +1062,6 @@
     <div id="prog"></div>
     <div class="actions"><button class="btn" id="btn-play">Jouer</button><button class="btn round" id="btn-sheet" title="Fiche du jeu (touche I)"><i data-ic="list"></i></button><button class="btn round" id="btn-del" title="Supprimer la ROM du PC"><i data-ic="trash"></i></button><button class="btn round" id="btn-more" title="Options"><i data-ic="more"></i></button></div>
   </div>
-  <div id="bottom"></div>
 </div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="w-arrg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd6f7"/><stop offset="1" stop-color="#1aa3dc"/></linearGradient>
@@ -1079,6 +1094,10 @@
   <div id="sh-wfoot"><button class="w-big l" id="sh-whome">Accueil</button><div class="w-mid"><button class="w-sb" id="sh-wfav" title="Favori"><i data-ic="star"></i></button><button class="w-sb" id="sh-wach" title="Succès"><i data-ic="trophy"></i></button><button class="w-sb" id="sh-wmore" title="Options"><i data-ic="more"></i></button></div><button class="w-big r" id="sh-wplay">Jouer</button></div>
 </div>
 
+<div class="overlay" id="ov-pk" hidden>
+  <div class="ovh"><h2>Pokédex</h2><button id="pk-close" title="Retour au profil"><i data-ic="close"></i> Retour</button></div>
+  <div id="pk-body" style="flex:1;min-height:0;overflow:auto"></div>
+</div>
 <div class="overlay" id="ov-tro" hidden>
   <div class="ovh" id="tro-head"></div>
   <div class="ovb" id="tro-body"></div>
@@ -1095,7 +1114,7 @@
 <div id="g-resume" hidden><button id="gr-go" title="Revenir au jeu"><i data-ic="play"></i> Reprendre <b id="gr-title" translate="no"></b></button><button id="gr-stop" title="Fermer le jeu"><i data-ic="close"></i></button></div>
 
 <div class="overlay" id="ov-pro" hidden>
-  <div class="ovh"><h2 id="pro-title">Mon profil</h2><button id="pro-bdg" title="Tous mes badges"><i data-ic="trophy"></i> Badges</button><button id="pro-acc" title="Organiser le profil"><i data-ic="user"></i> Compte</button><button id="pro-close"><i data-ic="close"></i> Fermer</button></div>
+  <div class="ovh"><h2 id="pro-title">Mon profil</h2><button id="pro-bdg" title="Tous mes badges"><i data-ic="trophy"></i> Badges</button><button id="pro-pk" title="Pokédex"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h6M15 12h6"/><circle cx="12" cy="12" r="3"/></svg> Pokédex</button><button id="pro-acc" title="Organiser le profil"><i data-ic="user"></i> Compte</button><button id="pro-close"><i data-ic="close"></i> Fermer</button></div>
   <div class="ovb" id="pro-body"></div>
 </div>
 
@@ -1883,7 +1902,7 @@ async function ensureRA(g) {
   if (g.raId === undefined) { await matchGame(g); save(); }
   for (const v of subsetsOf(g)) if (v.raId === undefined) { await matchGame(v); delete subRA[g.raId]; save(); }
   if (g.raId > 0) { await loadProg(g); await loadSubProg(g).catch(() => {}); }
-  if (cur() === g) { renderInfo(); renderBottom(); }
+  if (cur() === g) { renderInfo(); }
 }
 async function refreshRA() {
   if (!raOn()) { profile = null; recent = []; }
@@ -1892,7 +1911,7 @@ async function refreshRA() {
     profile = p.ok ? p.data : null;
     recent = r.ok && Array.isArray(r.data) ? r.data : [];
   }
-  renderUser(); renderBottom();
+  renderUser();
 }
 let raT;
 const scheduleRA = () => { clearTimeout(raT); raT = setTimeout(() => ensureRA(cur()), 250); };
@@ -2030,7 +2049,7 @@ function render() {
     + (!x.key.startsWith('__') && (k === 0 || fcons[k - 1].key.startsWith('__')) ? '<div class="fcat">Consoles</div>' : '')
     + `<button class="ftab ${k === fci ? 'on' : ''}" data-i="${k}" title="${esc(x.label)} (${x.games.length})${hasNew(x) ? ' · nouveau jeu' : ''}">${tabBadge(x)}${hasNew(x) ? '<i class="fnew"></i>' : ''}<span class="nm">${esc(x.label)}</span><span class="ct">${x.games.length}</span></button>`).join('');
   $('#f-items').innerHTML = fgames.map((g) => `<div class="fi" data-gid="${g.id}" style="--r:${g.ar || styleOf(g).ar}">${caseHTML(g)}<div class="rf" aria-hidden="true">${caseHTML(g)}</div></div>`).join('');
-  placeFlow(); renderInfo(); renderBottom(); renderUser();
+  placeFlow(); renderInfo(); renderUser();
   const on = $('#f-tabs .on');
   if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   if (on && $('#home').classList.contains('tv')) on.scrollIntoView({ block: 'nearest' });
@@ -2152,7 +2171,7 @@ function flowSet(i) {
   if (!fgames.length) return;
   fi = Math.max(0, Math.min(fgames.length - 1, i));
   fpos[fcons[fci].key] = fgames[fi].id;
-  placeFlow(); renderInfo(); renderBottom(); scheduleRA();
+  placeFlow(); renderInfo(); scheduleRA();
   sfx('move', fi);
 }
 const flowMove = (d) => flowSet(fi + d);
@@ -2203,13 +2222,6 @@ function renderInfo() {
   if (g.missing) parts.push('Fichier introuvable');
   $('#f-sub').textContent = parts.join(' · ');
   $('#prog').innerHTML = raLine(g);
-}
-function renderBottom() {
-  const s = stats(cur());
-  $('#bottom').innerHTML = `<div class="btile" data-b="0"><span class="ic">${ic('trophy')}</span><div><b>Trophées</b>` +
-    (raOn()
-      ? `<div class="t3"><span title="Points">${ic('star')} ${profile ? profile.TotalPoints : '–'}</span><span title="Ce jeu">${ic('gamepad')} ${s ? s.got.length + '/' + s.total : '–'}</span><span title="Débloqués (7 jours)">${ic('clock')} ${recent.length}</span></div>`
-      : '<br><small>Lier RetroAchievements</small>') + '</div></div>';
 }
 function renderUser() {
   const a = $('#avatar');
@@ -2519,7 +2531,7 @@ function openAmbDlg() {
 // son au survol des jeux, des consoles et des boutons
 let hoverEl = null;
 document.addEventListener('mouseover', (e) => {
-  const el = e.target.closest('.fi, .ftab, .sset, .btile, .lcard, .wch[data-gid], .wpill, .w-rb, .w-sb, .w-big, .w-arr');
+  const el = e.target.closest('.fi, .ftab, .sset, .lcard, .wch[data-gid], .wpill, .w-rb, .w-sb, .w-big, .w-arr');
   if (el === hoverEl) return;
   hoverEl = el;
   if (el && !el.classList.contains('cc') && !el.classList.contains('on')) sfx('hover', [...el.parentNode.children].indexOf(el));
@@ -2767,7 +2779,7 @@ function setTop(name) {
 }
 function closeOv() {
   $('#ov-pro').hidden = true; setTop('jeux');
-  $('#ov-lib').hidden = true; $('#ov-tro').hidden = true; $('#ov-fr').hidden = true; $('#ov-set').hidden = true; $('#ov-sheet').hidden = true;
+  $('#ov-lib').hidden = true; $('#ov-tro').hidden = true; $('#ov-pk').hidden = true; $('#ov-fr').hidden = true; $('#ov-set').hidden = true; $('#ov-sheet').hidden = true;
   if (isWii() && mode !== 'home') { const w = $('#wii'); w.classList.remove('in'); void w.offsetWidth; w.classList.add('in'); }
   mode = 'home';
 }
@@ -3046,12 +3058,12 @@ async function openProfile() {
   if (!raOn()) proUser = null;
   const u = proUser, up = u ? { u } : {};
   $('#pro-title').textContent = u ? T('Profil de {}').replace('{}', u) : T('Mon profil');
-  $('#pro-acc').style.display = u ? 'none' : '';
+  $('#pro-acc').style.display = $('#pro-pk').style.display = u ? 'none' : '';
   $('#pro-close').lastChild.textContent = u ? ' ' + T('Retour') : ' ' + T('Fermer');
   $('#pro-bdg').style.display = raOn() ? '' : 'none'; $('#pro-bdg').classList.toggle('on', proView === 'badges');
-  if (!raOn()) { proView = 'main'; $('#pro-body').innerHTML = localStatsHTML('') + '<p class="muted">Lie ton compte RetroAchievements pour voir tes points et tes succès ici.</p><button class="fb" id="pro-link">Lier mon compte</button>'; return; }
+  if (!raOn()) { proView = 'main'; $('#pro-body').innerHTML = proPage(proCard('<p class="muted">Lie ton compte RetroAchievements pour voir tes points et tes succès ici.</p><button class="fb" id="pro-link">Lier mon compte</button>'), proMain(localSecs())); return; }
   proData = null;
-  $('#pro-body').innerHTML = proView === 'badges' || u ? '<p class="muted">Chargement du profil…</p>' : localStatsHTML('<h3>RetroAchievements</h3><p class="muted">Chargement du profil…</p>');
+  $('#pro-body').innerHTML = proPage(proCard('<p class="muted">Chargement du profil…</p>'), proView === 'badges' || u ? '' : proMain(localSecs()));
   const [p, aw, c0] = await Promise.all([api.ra('GetUserProfile', up, u ? 300 : 0), api.ra('GetUserAwards', up, 300), api.ra('GetUserCompletionProgress', { ...up, c: 500, o: 0 }, 600)]);
   const games = [];
   let total = 0;
@@ -3071,37 +3083,47 @@ function renderPro() {
   const { p, a, games, total, err } = proData;
   $('#pro-bdg').classList.toggle('on', proView === 'badges');
   const u = proUser;
-  if (!p && !a) { proView = 'main'; $('#pro-body').innerHTML = u ? `<p class="muted">Impossible de charger le profil (${esc(err || 'erreur')}).</p>` : localStatsHTML(`<h3>RetroAchievements</h3><p class="muted">Impossible de charger le profil (${esc(err || 'erreur')}). Vérifie ton pseudo et ta clé API.</p><button class="fb" id="pro-link">Réglages du compte</button>`); return; }
+  if (!p && !a) {
+    proView = 'main';
+    $('#pro-body').innerHTML = proPage(proCard(u ? `<p class="muted">Impossible de charger le profil (${esc(err || 'erreur')}).</p>`
+      : `<p class="muted">Impossible de charger le profil (${esc(err || 'erreur')}). Vérifie ton pseudo et ta clé API.</p><button class="fb" id="pro-link">Réglages du compte</button>`), u ? '' : proMain(localSecs()));
+    return;
+  }
   const num = (v) => (v === undefined || v === null ? '–' : Number(v).toLocaleString(LOC));
   const kind = (x) => x.HighestAwardKind || x.highestAwardKind || '';
   const finished = games.filter((x) => kind(x)).length;
   const mastered = a ? (a.MasteryAwardsCount || 0) + (a.CompletionAwardsCount || 0) : games.filter((x) => /mastered|completed/.test(kind(x))).length;
   const unlocked = games.reduce((s, x) => s + (x.NumAwarded ?? x.numAwarded ?? 0), 0);
   const cards = [
-    ['Points (hardcore)', p && p.TotalPoints], ['Points (softcore)', p && p.TotalSoftcorePoints], ['RetroPoints', p && p.TotalTruePoints],
+    ['Points (softcore)', p && p.TotalSoftcorePoints], ['RetroPoints', p && p.TotalTruePoints],
     ['Jeux terminés', total > games.length && a ? mastered + (a.BeatenHardcoreAwardsCount || 0) + (a.BeatenSoftcoreAwardsCount || 0) : finished],
     ['Jeux maîtrisés', mastered], ['Jeux joués', total], ['Succès débloqués', unlocked], ['Récompenses', a && a.TotalAwardsCount], ...(u ? [] : [['Succès (7 jours)', recent.length]]),
   ];
   proBadges = badgeList(a);
-  const pic = p && p.UserPic ? `style="background-image:url('${RAM}${p.UserPic}')"` : '';
-  const strip = proBadges.filter((x) => x.k !== 'site').slice(0, 14);
-  const head = `<div class="pro-head"><div class="av" ${pic}></div><div><h3 translate="no">${esc((p && p.User) || u || cfg.ra.user)}</h3>
-    ${p && p.Motto ? `<small>${esc(p.Motto)}</small>` : ''}${p && p.MemberSince ? `<small>Membre depuis le ${esc(String(p.MemberSince).slice(0, 10))}</small>` : ''}${p && p.RichPresenceMsg ? `<small>${esc(p.RichPresenceMsg)}</small>` : ''}</div>
-    ${strip.length && proView === 'main' ? `<div class="pro-strip">${strip.map((b) => `<span class="sb b-${b.k}" ${b.id ? `data-bi="${proBadges.indexOf(b)}" data-all` : ''} title="${esc(b.title)} · ${esc(T(b.lab))}">${b.img ? `<img src="${esc(b.img)}" alt="" onerror="this.style.visibility='hidden'">` : ic('star')}</span>`).join('')}</div>` : ''}</div>`;
-  if (proView === 'badges') { $('#pro-body').innerHTML = head + `<h3>${u ? 'Badges' : 'Mes badges'} <span class="muted">(${proBadges.length})</span></h3>` + (proBadges.length ? '<div id="pro-badges"></div>' : '<p class="muted">Aucun badge pour l\'instant.</p>'); badgeAll = true; renderBadges(); return; }
-  const raSec = `<h3>RetroAchievements</h3><div class="stats">${cards.map(([t, v]) => `<div class="st"><b>${num(v)}</b><small>${t}</small></div>`).join('')}</div>`;
-  if (!u) { $('#pro-body').innerHTML = head + localStatsHTML(raSec); return; }
+  const strip = proBadges.filter((x) => x.k !== 'site').slice(0, 10), hid = new Set(cfg.proHidden || []);
+  const side = proCard(`${p && p.Motto ? `<p translate="no">${esc(p.Motto)}</p>` : ''}${p && p.MemberSince ? `<small>Membre depuis le ${esc(String(p.MemberSince).slice(0, 10))}</small>` : ''}${p && p.RichPresenceMsg ? `<small translate="no">${esc(p.RichPresenceMsg)}</small>` : ''}
+    ${hid.has('ra') ? '' : `<div class="px-pts"><b>${num(p && p.TotalPoints)}</b><small>Points (hardcore)</small></div><div class="px-two">${cards.map(([t, v]) => `<div><b>${num(v)}</b><small>${t}</small></div>`).join('')}</div>`}
+    ${strip.length && proView === 'main' ? `<h4>Badges récents</h4><div class="pro-strip">${strip.map((b) => `<span class="sb b-${b.k}" ${b.id ? `data-bi="${proBadges.indexOf(b)}" data-all` : ''} title="${esc(b.title)} · ${esc(T(b.lab))}">${b.img ? `<img src="${esc(b.img)}" alt="" onerror="this.style.visibility='hidden'">` : ic('star')}</span>`).join('')}</div>` : ''}`, p);
+  if (proView === 'badges') { $('#pro-body').innerHTML = proPage(side, `<h3>${u ? 'Badges' : 'Mes badges'} <span class="muted">(${proBadges.length})</span></h3>` + (proBadges.length ? '<div id="pro-badges"></div>' : '<p class="muted">Aucun badge pour l\'instant.</p>')); badgeAll = true; renderBadges(); return; }
+  if (!u) { $('#pro-body').innerHTML = proPage(side, proMain(localSecs())); return; }
   // ami : pas de temps de jeu chez RA, ses jeux les plus joués = ceux où il a le plus de succès
-  const top = games.filter((x) => (x.NumAwarded || 0) > 0).sort((x, y) => (y.NumAwarded || 0) - (x.NumAwarded || 0)).slice(0, 6);
-  const topSec = top.length ? '<h3>Jeux les plus joués <span class="muted">(succès débloqués)</span></h3><div class="pgrid">' + top.map((x, i) => {
+  const top = games.filter((x) => (x.NumAwarded || 0) > 0).sort((x, y) => (y.NumAwarded || 0) - (x.NumAwarded || 0)).slice(0, 8);
+  const kinds = { mastered: 'Maîtrisé', completed: 'Complété', 'beaten-hardcore': 'Terminé', 'beaten-softcore': 'Terminé (softcore)' };
+  const rows = top.map((x) => {
     const pc = x.MaxPossible ? Math.round((100 * x.NumAwarded) / x.MaxPossible) : 0;
-    return `<div class="pcard" data-fgid="${+x.GameID}" data-fgt="${esc(x.Title || '')}" data-fgc="${esc(x.ConsoleName || '')}"><div class="pc-top"><b translate="no">${esc(x.Title || '')}</b><span class="pc-art" style="background-image:url('${RAM}${esc(x.ImageIcon || '')}')"></span></div>
-      <div class="pc-time">${i === 0 ? '<span class="pc-1">★</span>' : ''}${x.NumAwarded} / ${x.MaxPossible || '?'}<small>${pc} %${x.HighestAwardKind ? ' · ' + esc(T({ mastered: 'Maîtrisé', completed: 'Complété', 'beaten-hardcore': 'Terminé', 'beaten-softcore': 'Terminé (softcore)' }[x.HighestAwardKind] || '')) : ''}</small></div>
-      <div class="pc-cons">${esc(x.ConsoleName || '')}</div><div class="pc-bar"><i style="width:${pc}%"></i></div></div>`;
-  }).join('') + '</div>' : '';
-  const hid = new Set(cfg.proHidden || []), secs = { top: topSec, ra: raSec };
-  $('#pro-body').innerHTML = head + proOrder().filter((k) => !hid.has(k)).map((k) => secs[k] || '').join('');
+    return { at: `data-fgid="${+x.GameID}" data-fgt="${esc(x.Title || '')}" data-fgc="${esc(x.ConsoleName || '')}"`, bg: `background-image:url('${RAM}${esc(x.ImageIcon || '')}')`, t: x.Title || '',
+      sub: [esc(x.ConsoleName || ''), pc + ' %', esc(T(kinds[x.HighestAwardKind] || ''))].filter(Boolean).join(' · '), v: `${x.NumAwarded} / ${x.MaxPossible || '?'}`, pc };
+  });
+  $('#pro-body').innerHTML = proPage(side, proMain({ top: rows.length ? proTile('Jeux les plus joués <span>(succès débloqués)</span>', proRows(rows)) : '' }));
 }
+// mise en page du profil : carte du joueur à gauche, tuiles à droite
+const proPage = (side, main) => `<div class="pro">${side}<div class="px-main">${main}</div></div>`;
+const proTile = (t, h) => `<section class="px-c"><h4>${t}</h4>${h}</section>`;
+function proCard(html, p = null) {
+  const name = (p && p.User) || proUser || (raOn() ? cfg.ra.user : 'Emuglob'), pic = (p && p.UserPic) || (!proUser && raOn() && profile && profile.UserPic) || '';
+  return `<aside class="px-c px-id"><div class="av" translate="no" ${pic ? `style="background-image:url('${RAM}${esc(pic)}')"` : ''}>${pic ? '' : esc(name.slice(0, 1).toUpperCase())}</div><h3 translate="no">${esc(name)}</h3>${html}</aside>`;
+}
+const proRows = (rows) => `<div class="px-lst">${rows.map((r, i) => `<div ${r.at} title="${esc(r.t)}"><em>${i + 1}</em><span class="c" style="${r.bg}"></span><span class="t"><b translate="no">${esc(r.t)}</b><small>${r.sub}</small><u><i style="width:${r.pc}%"></i></u></span><strong>${r.v}</strong></div>`).join('')}</div>`;
 // badges du profil RA : maîtrise / complétion, jeux terminés, événements, récompenses du site
 let proBadges = [], badgeTab = 'all', badgeAll = false;
 const SITE_AW = { 'Achievement Unlocks Yield': 'Palier de succès', 'Achievement Points Yield': 'Palier de points', 'Patreon Supporter': 'Soutien Patreon', 'Certified Legend': 'Légende certifiée', 'Developer': 'Développeur de succès' };
@@ -3369,36 +3391,57 @@ function localSecs() {
   const dur = (v) => (v >= 60 ? fmtDur(v) : '–');
   const cards = [['Temps de jeu total', dur(total)], ['Cette semaine', ses.length ? dur(since(7 * day)) : '–'], ['Ce mois-ci', ses.length ? dur(since(30 * day)) : '–'],
     ['Parties lancées', launches], ['Jeux lancés', `${played} / ${gs.length}`], ['Durée moyenne', launches && total >= 60 ? fmtDur(total / launches) : '–']];
-  const lastTxt = last ? `${esc(lastG ? lastG.title : 'Jeu retiré')} · ${fmtDur(last.s)} · ${new Date(last.end).toLocaleString(LOC, { dateStyle: 'medium', timeStyle: 'short' })}`
-    : recent ? `${esc(recent.title)} · ${new Date(recent.lastPlayed).toLocaleString(LOC, { dateStyle: 'medium', timeStyle: 'short' })}` : '';
-  return { time: '<h3>Mon temps de jeu</h3><div class="stats">' + cards.map(([t, v]) => `<div class="st"><b>${typeof v === 'number' ? v.toLocaleString(LOC) : v}</b><small>${t}</small></div>`).join('') + '</div>' +
-      (!ses.length ? '<p class="muted" style="font-size:12px;margin-top:-14px">Les stats « cette semaine » et « ce mois-ci » se remplissent à partir de ta prochaine partie.</p>' : ''),
-    last: (lastTxt ? `<h3>Dernière partie</h3><div class="ach"><div class="tx"><b>${lastTxt.split(' · ')[0]}</b><small>${lastTxt.split(' · ').slice(1).join(' · ')}</small></div></div>` : '') +
-    (top.length ? '<h3>Jeux les plus joués</h3><div class="pgrid">' + top.map((g, i) => {
-      const u = artUrl(g), bg = u ? `background-image:url('${esc(u).replace(/'/g, '%27')}')` : `background:hsl(${hue(g.title)},50%,32%)`;
-      return `<div class="pcard" data-pg="${g.id}"><div class="pc-top"><b translate="no">${esc(g.title)}</b><span class="pc-art" style="${bg}"></span></div>
-        <div class="pc-time">${i === 0 ? '<span class="pc-1">★</span>' : ''}${fmtDur(g.playSeconds)}<small>${g.playCount ? g.playCount + ' partie(s)' : ''}</small></div>
-        <div class="pc-cons">${esc(labelOf(g))}</div><div class="pc-bar"><i style="width:${Math.round((100 * g.playSeconds) / top[0].playSeconds)}%"></i></div></div>`;
-    }).join('') + '</div>' : ''),
-    cons: (cons.length ? '<h3>Temps par console</h3><div class="cgrid">' + cons.map(([k, v]) => `<div class="ccard"><b>${esc(k)}</b><span>${fmtDur(v)}</span><small>${Math.round((100 * v) / total)} %</small><div class="pc-bar"><i style="width:${Math.round((100 * v) / max)}%"></i></div></div>`).join('') + '</div>' : '') };
+  const bgOf = (g) => { const u = g && artUrl(g); return u ? `background-image:url('${esc(u).replace(/'/g, '%27')}')` : `background:hsl(${hue(g ? g.title : 'x')},50%,32%)`; };
+  const when = (t) => new Date(t).toLocaleString(LOC, { dateStyle: 'medium', timeStyle: 'short' });
+  const lg = last ? lastG : recent, lt = last ? last.end : recent && recent.lastPlayed;
+  const lastH = lt ? `<section class="px-last"><span class="bg" style="${bgOf(lg)}"></span><span class="c" ${lg ? `data-pg="${lg.id}"` : ''} style="${bgOf(lg)}"></span><div><h4>Dernière partie</h4>${lg ? `<b translate="no">${esc(lg.title)}</b>` : '<b>Jeu retiré</b>'}
+    <small>${[lg ? esc(labelOf(lg)) : '', last ? fmtDur(last.s) : '', when(lt)].filter(Boolean).join(' · ')}</small>${lg ? `<button data-pplay="${lg.id}">▶ Jouer</button>` : ''}</div></section>` : '';
+  // 7 derniers jours, aujourd'hui à droite (partie comptée le jour où elle se termine)
+  const days = [...Array(7)].map((_, i) => {
+    const a = new Date(); a.setHours(0, 0, 0, 0); a.setDate(a.getDate() - 6 + i);
+    const b = new Date(a); b.setDate(b.getDate() + 1);
+    return { d: a, s: ses.filter((x) => x.end >= +a && x.end < +b).reduce((s, x) => s + x.s, 0) };
+  }), dmax = Math.max(1, ...days.map((x) => x.s));
+  const week = `<div class="px-wk">${days.map((x, i) => `<div class="${i === 6 ? 'now' : ''}"><em>${x.s >= 60 ? fmtDur(x.s) : ''}</em><i style="height:${Math.max(3, Math.round((100 * x.s) / dmax))}%"></i><small translate="no">${x.d.toLocaleDateString(LOC, { weekday: 'short' }).replace('.', '')}</small></div>`).join('')}</div>`;
+  return {
+    time: `<div><div class="px-kp">${cards.map(([t, v]) => `<div><b>${typeof v === 'number' ? v.toLocaleString(LOC) : v}</b><small>${t}</small></div>`).join('')}</div>${ses.length ? '' : '<p class="muted px-note">Les stats « cette semaine » et « ce mois-ci » se remplissent à partir de ta prochaine partie.</p>'}</div>`,
+    last: lastH,
+    week: ses.length ? proTile('7 derniers jours', week) : '',
+    top: top.length ? proTile('Jeux les plus joués', proRows(top.map((g) => ({ at: `data-pg="${g.id}"`, bg: bgOf(g), t: g.title, sub: esc(labelOf(g)) + (g.playCount ? ` · ${g.playCount} partie(s)` : ''), v: fmtDur(g.playSeconds), pc: Math.round((100 * g.playSeconds) / top[0].playSeconds) })))) : '',
+    cons: cons.length ? proTile('Temps par console', `<div class="px-cons">${cons.map(([k, v]) => `<div><span><b>${esc(k)}</b><small>${fmtDur(v)} · ${Math.round((100 * v) / total)} %</small></span><u><i style="width:${Math.round((100 * v) / max)}%"></i></u></div>`).join('')}</div>`) : '',
+  };
 }
 
 // sections du profil dans l'ordre choisi (bouton Compte)
-const PRO_SECS = [['time', 'Mon temps de jeu'], ['last', 'Dernière partie'], ['top', 'Jeux les plus joués'], ['cons', 'Temps par console'], ['ra', 'RetroAchievements']];
+const PRO_SECS = [['time', 'Mon temps de jeu'], ['last', 'Dernière partie'], ['week', '7 derniers jours'], ['top', 'Jeux les plus joués'], ['cons', 'Temps par console'], ['ra', 'RetroAchievements']];
+// 'ra' vit dans la carte du joueur : masquable, mais toujours en dernier ; une section ajoutée depuis se glisse après sa voisine par défaut
+// (proOrder2 : l'ancien ordre, cfg.proOrder, était fait pour l'ancienne page en une colonne, il n'est pas repris)
 function proOrder() {
-  const keys = PRO_SECS.map(([k]) => k), o = (cfg.proOrder || []).filter((k) => keys.includes(k));
-  return [...o, ...keys.filter((k) => !o.includes(k))];
+  const keys = PRO_SECS.map(([k]) => k), o = (cfg.proOrder2 || []).filter((k) => k !== 'ra' && keys.includes(k));
+  keys.forEach((k, i) => { if (!o.includes(k)) o.splice(k === 'ra' ? o.length : i ? o.indexOf(keys[i - 1]) + 1 : 0, 0, k); });
+  return o;
 }
-function localStatsHTML(ra = '<h3>RetroAchievements</h3>') {
-  const secs = { ...localSecs(), ra }, hid = new Set(cfg.proHidden || []);
-  return proOrder().filter((k) => !hid.has(k)).map((k) => secs[k] || '').join('');
+// tuiles deux par deux dans l'ordre choisi ; les chiffres du temps de jeu prennent toute la largeur
+function proMain(secs) {
+  const hid = new Set(cfg.proHidden || []), big = (k) => k === 'last' || k === 'top', out = [];
+  const left = proOrder().filter((k) => !hid.has(k) && secs[k]);
+  while (left.length) {
+    const k = left.shift();
+    if (k === 'time') { out.push(secs[k]); continue; }
+    // voisine : la suivante si elle est de l'autre largeur, sinon sa compagne habituelle, sinon la première possible plus bas
+    const fit = (x) => x && x !== 'time' && big(x) !== big(k), mate = { last: 'week', week: 'last', top: 'cons', cons: 'top' }[k];
+    const n = fit(left[0]) ? left[0] : left.includes(mate) ? mate : left.find(fit);
+    if (n) left.splice(left.indexOf(n), 1);
+    out.push(`<div class="px-row ${!n ? 'one' : big(k) ? '' : 'inv'}">${secs[k]}${n ? secs[n] : ''}</div>`);
+  }
+  return out.join('');
 }
 function openProOrder() {
   const d = $('#dlg-pro');
   const refresh = () => {
     const o = proOrder(), hid = new Set(cfg.proHidden || []), name = Object.fromEntries(PRO_SECS);
     $('#pp-list').innerHTML = o.map((k, i) => `<div class="trow ${hid.has(k) ? 'off' : ''}" data-k="${k}"><span class="tl">${name[k]}</span>
-      <button data-a="up" ${i ? '' : 'disabled'} title="Monter">↑</button><button data-a="down" ${i < o.length - 1 ? '' : 'disabled'} title="Descendre">↓</button>
+      ${k === 'ra' ? '' : `<button data-a="up" ${i ? '' : 'disabled'} title="Monter">↑</button><button data-a="down" ${i < o.length - 2 ? '' : 'disabled'} title="Descendre">↓</button>`}
       <button data-a="hide">${hid.has(k) ? 'Afficher' : 'Masquer'}</button></div>`).join('');
   };
   const apply = () => { save(); refresh(); if (mode === 'profile') (proData && raOn() ? renderPro() : openProfile()); };
@@ -3408,9 +3451,9 @@ function openProOrder() {
     if (b.dataset.a === 'up' && i > 0) [o[i - 1], o[i]] = [o[i], o[i - 1]];
     else if (b.dataset.a === 'down' && i < o.length - 1) [o[i + 1], o[i]] = [o[i], o[i + 1]];
     else if (b.dataset.a === 'hide') { const h = new Set(cfg.proHidden || []); h.has(k) ? h.delete(k) : h.add(k); cfg.proHidden = [...h]; }
-    cfg.proOrder = o; apply();
+    cfg.proOrder2 = o; apply();
   };
-  $('#pp-reset').onclick = () => { delete cfg.proOrder; delete cfg.proHidden; apply(); };
+  $('#pp-reset').onclick = () => { delete cfg.proOrder2; delete cfg.proHidden; apply(); };
   $('#pp-acc').onclick = () => { d.close(); openSettings(); };
   $('#pp-ok').onclick = () => d.close();
   refresh(); d.showModal();
@@ -4311,7 +4354,7 @@ api.onGameExit(({ id, seconds, short, saved }) => {
   }
   render();
   toast(short ? "L'émulateur s'est fermé tout de suite. Vérifie son chemin et ses arguments (Paramètres, Émulateurs)." : `Retour à Emuglob · ${fmtDur(seconds)} de jeu${saved && saved.tid && saved.action === 'saved' ? ' · sauvegarde copiée dans Emuglob' : ''}`);
-  if (g && g.raId > 0) loadProg(g, true).then(() => { renderInfo(); renderBottom(); });
+  if (g && g.raId > 0) loadProg(g, true).then(() => { renderInfo(); });
   refreshRA();
 });
 
@@ -4445,7 +4488,6 @@ $('#cs-list').onkeydown = (e) => {
 $('#cs-q').onkeydown = (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); const f = $('#cs-list [data-cid]'); if (f) f.focus(); } else if (e.key === 'Enter') { const f = $('#cs-list [data-cid]'); if (f) f.click(); } };
 
 /* ---------- événements ---------- */
-$('#bottom').onclick = (e) => { if (e.target.closest('.btile')) openTrophies(); };
 $('#btn-play').onclick = () => launch(cur());
 $('#btn-more').onclick = () => openMenu();
 $('#btn-sort').onclick = () => openSort();
@@ -4457,6 +4499,7 @@ $('#pro-acc').onclick = openProOrder;
 $('#pro-bdg').onclick = () => { proView = proView === 'badges' ? 'main' : 'badges'; $('#pro-body').scrollTop = 0; proData && mode === 'profile' ? renderPro() : openProfile(); };
 $('#pro-body').onclick = (e) => {
   if (e.target.closest('#pro-link')) return openSettings();
+  const pl = e.target.closest('[data-pplay]'); if (pl) { const g = find(pl.dataset.pplay); if (g) { closeOv(); launch(g); } return; }
   const pg = e.target.closest('[data-pg]'); if (pg) return openProGame(pg.dataset.pg);
   const fg = e.target.closest('[data-fgid]'); if (fg) return openBadgeGame({ id: +fg.dataset.fgid, title: fg.dataset.fgt, cons: fg.dataset.fgc });
   const bk = e.target.closest('[data-bk]'); if (bk) { badgeTab = bk.dataset.bk; badgeAll = false; return renderBadges(); }
@@ -4481,6 +4524,67 @@ $('#set-body').onclick = (e) => {
   it.act(t);
 };
 $('#tab-tro').onclick = openTrophies;
+$('#pro-pk').onclick = openPokedex;
+const closePokedex = () => { proUser = null; proView = 'main'; openProfile(); };   // le Pokédex s'ouvre depuis le profil : on y revient
+$('#pk-close').onclick = closePokedex;
+async function openPokedex() {
+  closeOv(); mode = 'pokedex'; setTop(''); $('#ov-pk').hidden = false;
+  const box = $('#pk-body'); box.textContent = 'Lecture des sauvegardes…';
+  let d; try { d = await api.pokedex(); } catch { box.textContent = 'Lecture impossible.'; return; }
+  if (!d.saves.length) { box.textContent = 'Aucun Pokémon capturé. Sauvegarde dans le jeu, puis ferme l’émulateur.'; return; }
+  const e = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const G = [['National', 'National', 1, 649], ['I', 'Kanto', 1, 151], ['II', 'Johto', 152, 251], ['III', 'Hoenn', 252, 386], ['IV', 'Sinnoh', 387, 493], ['V', 'Unys', 494, 649]];
+  const title = (s) => { const g = find(s.id); return (g && (g.name || g.title)) || s.game; };
+  let gen = 0, game = '', sel = 1;
+  const isOff = (id) => (cfg.pkOff || []).includes(id);   // saves décochées : hors du total « Tous les jeux », toujours consultables seules
+  const mark = (id, on) => (d.saves.length > 1 ? `<button class="pk-b pk-k" data-cnt="${e(id)}" aria-pressed="${on}" title="${on ? 'Comptée dans le total : cliquer pour ne plus la compter' : 'Non comptée : cliquer pour la compter'}">${on ? '✓' : '✕'}</button>` : '');
+  const img = (n, st, h) => `<img loading="lazy" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/${n}.png" style="height:${h}px;image-rendering:pixelated;filter:${st === 2 ? 'none' : st ? 'grayscale(1) opacity(.7)' : 'brightness(0) opacity(.6)'}">`;
+  const draw = () => {
+    const S = d.saves.filter((s) => (game ? s.id === game : !isOff(s.id)));
+    const own = new Set(S.flatMap((s) => s.owned.map((p) => p.no))), seen = new Set(S.flatMap((s) => s.seen));
+    const st = (n) => (own.has(n) ? 2 : seen.has(n) ? 1 : 0);
+    const count = (a, b) => [...own].filter((n) => n >= a && n <= b).length;
+    const old = $('#pk-grid'), top = old ? old.scrollTop : 0;
+    const [r, region, a, b] = G[gen];
+    let cards = '';
+    for (let n = a; n <= b; n++) cards += `<div data-n="${n}" class="pk-c${n === sel ? ' on' : ''}"><small>#${String(n).padStart(4, '0')}</small>${img(n, st(n), 64)}<div style="opacity:${st(n) === 2 ? 1 : 0.55}">${e(d.names[n - 1])}</div></div>`;
+    const mine = S.flatMap((s) => s.mons.filter((m) => m.no === sel && !m.egg).map((m) => ({ ...m, run: title(s) })));
+    const line = (k, v) => `<tr><td style="color:#7c9a70;padding-right:12px">${k}</td><td>${e(v)}</td></tr>`;
+    const reg = G.slice(1).find((g) => sel >= g[2] && sel <= g[3]);
+    box.innerHTML = `<style>.pk-b{background:#222226;border:1px solid #111;border-radius:8px;color:#ddd;padding:8px 14px;cursor:pointer;text-align:left}.pk-b.on,.pk-c.on{border-color:#8fb97f;background:#263022}.pk-c{background:#222226;border:1px solid #111;border-radius:8px;padding:6px;text-align:center;cursor:pointer;color:#ddd}.pk-s{display:flex}.pk-s .pk-b:first-child:not(:last-child){border-radius:8px 0 0 8px}.pk-s .pk-k{border-radius:0 8px 8px 0;border-left:0;color:#8fb97f;min-width:38px;text-align:center}.pk-s.off .pk-b:first-child{opacity:.5;text-decoration:line-through}.pk-s.off .pk-k{color:#ffc83d}.pk-b small{opacity:.6}.pk-c small{display:block;text-align:left;opacity:.6}</style>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="pk-b${game ? '' : ' on'}" data-game="">Tous les jeux${d.saves.some((x) => isOff(x.id)) ? ` <small translate="no">${d.saves.filter((x) => !isOff(x.id)).length}/${d.saves.length}</small>` : ''}</button>${d.saves.map((x) => `<span class="pk-s${isOff(x.id) ? ' off' : ''}"><button class="pk-b${x.id === game ? ' on' : ''}" data-game="${e(x.id)}" translate="no">${e(title(x))}${x.trainer ? ` <small>${e(x.trainer)}</small>` : ''}</button>${mark(x.id, !isOff(x.id))}</span>`).join('')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${G.map((g, i) => `<button class="pk-b${i === gen ? ' on' : ''}" data-gen="${i}" style="min-width:90px"><b>${g[0]}</b><br><small>${count(g[2], g[3])}/${g[3] - g[2] + 1}</small><progress max="${g[3] - g[2] + 1}" value="${count(g[2], g[3])}" style="display:block;width:100%;height:4px"></progress></button>`).join('')}</div>
+    <div style="display:flex;gap:16px;height:calc(100% - 130px)">
+      <div id="pk-grid" style="flex:1;overflow:auto"><h3 style="margin:4px 0">${region} · #${a}–#${b} · ${count(a, b)}/${b - a + 1}</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px">${cards}</div></div>
+      <div style="width:330px;overflow:auto;background:#17211a;color:#d5e6c8;border-radius:16px;padding:16px;box-sizing:border-box">
+        <h2 style="margin:0"><small>#${String(sel).padStart(4, '0')}</small> ${e(d.names[sel - 1])}</h2><div>Gen ${reg[0]} · ${reg[1]}</div>
+        <div style="text-align:center;border:1px solid #000;border-radius:8px;margin:10px 0;padding:12px">${img(sel, st(sel), 150)}</div>
+        <p>Types : ${st(sel) ? d.types[sel - 1].join(' · ') : '???'}</p>
+        <p><b>${st(sel) === 2 ? `Capturé · ${mine.length} en réserve` : st(sel) ? 'Vu' : 'Pas encore vu'}</b></p>
+        ${mine.map((m) => `<table style="width:100%;margin-bottom:12px;border-top:1px solid #456">${line('Surnom', m.nick)}${line('Jeu', m.run)}${line('Lieu', m.where)}${line('Niveau', m.level)}${m.nature ? line('Nature', m.nature) : ''}${line('Chromatique', m.shiny ? '✨ oui' : '–')}${['PV', 'Att', 'Déf', 'Att. Spé', 'Déf. Spé', 'Vitesse'].map((k, i) => line(k, `${m.stats[i]}  (IV ${m.ivs[i]} · EV ${m.evs[i]})`)).join('')}${line('Attaques', m.moves.join(', '))}</table>`).join('')}
+      </div></div>`;
+    $('#pk-grid').scrollTop = top;
+  };
+  box.onclick = (ev) => {
+    const t = ev.target.closest('[data-n],[data-gen],[data-game],[data-cnt]'); if (!t) return;
+    if (t.dataset.cnt !== undefined) {
+      const id = t.dataset.cnt;
+      cfg.pkOff = isOff(id) ? cfg.pkOff.filter((x) => x !== id) : [...(cfg.pkOff || []), id];
+      save(); draw();
+      const k = [...box.querySelectorAll('[data-cnt]')].find((x) => x.dataset.cnt === id); if (k) k.focus();
+      return;
+    }
+    if (t.dataset.n) sel = Number(t.dataset.n);
+    else if (t.dataset.gen !== undefined) { gen = Number(t.dataset.gen); sel = G[gen][2]; $('#pk-grid').scrollTop = 0; }
+    else game = t.dataset.game;
+    draw();
+    if (document.body.classList.contains('padnav')) {   // manette : la grille vient d'être redessinée, on garde le curseur au même endroit
+      const same = (x) => ['n', 'gen', 'game'].every((k) => x.dataset[k] === t.dataset[k]);
+      padFocus([...box.querySelectorAll('[data-n],[data-gen],[data-game]')].find(same));
+    }
+  };
+  draw();
+}
 $('#tab-jeux').onclick = closeOv;
 $('#f-tabs').onclick = (e) => { const b = e.target.closest('.ftab'); if (b) { cfg.flowCons = fcons[Number(b.dataset.i)].key; save(); render(); scheduleRA(); } };
 // roue à la souris : clic gauche maintenu + glisser = la roue tourne (un jeu par cran)
@@ -4594,7 +4698,7 @@ window.addEventListener('focus', () => {
   if (!raOn()) return;
   refreshRA();
   const g = cur();
-  if (g && g.raId > 0) loadProg(g, true).then(() => { renderInfo(); renderBottom(); if (mode === 'trophies') renderTro(); });
+  if (g && g.raId > 0) loadProg(g, true).then(() => { renderInfo(); if (mode === 'trophies') renderTro(); });
 });
 
 function moveFocus(selector, dx, dy) {
@@ -4624,6 +4728,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape' && mode === 'sheet') return closeSheet();
+  if (e.key === 'Escape' && mode === 'pokedex') return closePokedex();
   if (e.key === 'Escape' && mode !== 'home') return closeOv();
   if (mode === 'sheet' && e.key === 'Enter' && e.target.tagName !== 'BUTTON' && !sheetGame.virtual) { e.preventDefault(); const g = sheetGame; closeOv(); return launch(g); }
   if (e.target.tagName === 'INPUT') return;
@@ -4734,7 +4839,7 @@ const topDialog = () => [...document.querySelectorAll('dialog[open]')].pop();
 // gâchettes LT / RT : onglet précédent / suivant de la barre du haut
 const TOP_TABS = [() => closeOv(), () => openFriends(), () => openSettingsPanel(), () => openTrophies()];
 function topTab(d) {
-  const i = mode === 'friends' || mode === 'profile' ? 1 : mode === 'settings' ? 2 : mode === 'trophies' ? 3 : 0;
+  const i = mode === 'friends' || mode === 'profile' || mode === 'pokedex' ? 1 : mode === 'settings' ? 2 : mode === 'trophies' ? 3 : 0;
   TOP_TABS[(i + d + 4) % 4]();
 }
 function padSearch() { const q = $('#q'); if (isWii()) document.body.classList.add('wsrch'); q.focus(); oskOpen(q); }
@@ -4877,10 +4982,10 @@ function pad() {
       if (a && !sheetGame.virtual) { const g = sheetGame; closeOv(); launch(g); }
       if (y && sheetGame && !sheetGame.virtual) { toggleFav(sheetGame); renderSheet(); }
       if (b) closeSheet();
-    } else if (mode === 'trophies' || mode === 'friends' || mode === 'profile') {
-      const ov = $(mode === 'friends' ? '#ov-fr' : mode === 'profile' ? '#ov-pro' : '#ov-tro');
-      padGeneric(ov, step, dx, dy, a, ov.querySelector('.ovb'));
-      if (b) closeOv();
+    } else if (mode === 'trophies' || mode === 'friends' || mode === 'profile' || mode === 'pokedex') {
+      const ov = $({ friends: '#ov-fr', profile: '#ov-pro', pokedex: '#ov-pk' }[mode] || '#ov-tro');
+      padGeneric(ov, step, dx, dy, a, mode === 'pokedex' ? $('#pk-grid') : ov.querySelector('.ovb'));
+      if (b) mode === 'pokedex' ? closePokedex() : closeOv();
     }
     if (step && !homeNav) lastMove = t;
     if (!dlg && !hadOsk && mode !== 'game') {
